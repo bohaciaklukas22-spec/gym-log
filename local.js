@@ -26,7 +26,7 @@
   const phone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const downloads = {
     async save({ filename, data }) {
-      const type = filename.endsWith('.csv') ? 'text/csv' : 'application/json', file = new File([data], filename, { type });
+      const type = filename.endsWith('.png') ? 'image/png' : filename.endsWith('.csv') ? 'text/csv' : 'application/json', file = new File([data], filename, { type });
       if (phone && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e?.name === 'AbortError') throw Object.assign(new Error('declined'), { code: 'declined' }); } }
       const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
     }
