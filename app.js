@@ -941,7 +941,14 @@ let wh = 0; document.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.
 
 /* ===== backup and restore, phone version ===== */
 const backupInfo = () => { const t = ls.get('backup', 0); return t ? 'Last: ' + when(t) : 'Not saved yet'; };
-const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><p class="dim" style="padding:0 6px">Version 2026-12-24-3bf152</p>`;
+const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-24-bd5d0b</span></span>${I.chev}</button></div>`;
+/* the app restarts itself for a new version, never while something is being typed or edited */
+const calmNow = () => ['home', 'his', 'sum', 'lib', 'set', 'det'].includes(cur().v) && !$('dlg').open && !$('drw').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && !drag && !moving;
+const restart = () => { ls.set('updated', 1); location.reload(); };
+let woke = Date.now(); const maybe = () => { if (LOCAL.ready && calmNow()) restart(); };
+document.addEventListener('newversion', () => { if (Date.now() - woke < 3e4) maybe(); if (cur().v === 'set') soft(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { woke = Date.now(); maybe(); } });
+if (ls.get('updated', 0)) { ls.set('updated', 0); setTimeout(() => toast('Updated to the newest version.'), 700); }
 const instCard = () => LOCAL.phone && !LOCAL.standalone ? `<section class="card inst"><h2>Put the app on your home screen</h2><p class="dim">In Safari tap Share (it can be under ⋯), then Add to Home Screen, and open it from the new icon.</p><p><b>Do this before you log anything.</b> The icon keeps its own data, so workouts logged here in Safari do not show there.</p></section>` : '';
 const SAFE = /^[\w-]{1,60}$/, isN = (n, lo, hi) => typeof n === 'number' && n >= lo && n <= hi;
 /* A backup is a file from outside, so only known fields with sensible values get in */
@@ -963,6 +970,11 @@ function readBackup(o) {
   return { docs, photos };
 }
 Object.assign(A, {
+  async upd() {
+    if (LOCAL.ready) return restart(); if (!navigator.onLine) return toast('Connect to the internet to check.'); toast('Checking…');
+    try { if (!await LOCAL.check()) return toast('You have the newest version.'); toast('Downloading the new version…'); const t = Date.now(), w = setInterval(() => { if (LOCAL.ready) { clearInterval(w); restart(); } else if (Date.now() - t > 6e4) { clearInterval(w); toast('The download is slow. Try again later.'); } }, 300); }
+    catch { toast('The check did not work. Try again later.'); }
+  },
   async bkup() {
     if (!can('w') || !can('b') || !can('x') || !can('t') || !can('s')) return;
     toast('Preparing your backup…'); const ids = [...new Set([cfg().av, ...Object.values(D.b).flatMap(b => b.ph || [])].filter(Boolean))];

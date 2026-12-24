@@ -43,5 +43,12 @@
   const start = () => { const s = document.createElement('script'); s.src = 'app.js'; document.body.append(s); };
   all('blobs').then(o => { for (const i in o) show(i, o[i]); }).catch(() => { good = false; }).finally(start);
   navigator.storage?.persist?.().catch(() => {});
-  if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(() => {}); document.addEventListener('visibilitychange', () => { if (!document.hidden) navigator.serviceWorker.getRegistration().then(r => r?.update()).catch(() => {}); }); }
+  /* a new version downloads in the background and then tells the app, which restarts itself at a safe moment */
+  if ('serviceWorker' in navigator) {
+    const sw = navigator.serviceWorker; let had = !!sw.controller, asked = 0; const look = () => sw.getRegistration().then(r => r?.update()).catch(() => {});
+    sw.addEventListener('controllerchange', () => { if (had) { LOCAL.ready = true; document.dispatchEvent(new Event('newversion')); } had = true; });
+    sw.register('sw.js', { updateViaCache: 'none' }).then(() => { asked = Date.now(); return look(); }).catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - asked > 6e4) { asked = Date.now(); look(); } });
+    LOCAL.check = async () => { const r = await sw.getRegistration(); if (!r) throw 0; await r.update(); return !!(r.installing || r.waiting || LOCAL.ready); };
+  }
 })();
