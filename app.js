@@ -114,7 +114,7 @@ const rm = s => !s.k || !s.r || s.r > 12 ? 0 : s.r === 1 ? s.k : s.k * (1 + s.r 
 const mus = w => { const o = {}; for (const e of w.ex) { const n = work(e).length; if (n) { const m = EX(e).m; o[m] = (o[m] || 0) + n; } } return o; };
 const nSets = w => w.ex.reduce((a, e) => a + work(e).length, 0);
 const lifted = w => w.ex.reduce((a, e) => a + vol(work(e)), 0), nReps = w => w.ex.reduce((a, e) => a + work(e).reduce((b, s) => b + (s.r || 0), 0), 0);
-const kilos = n => n >= 1e4 ? [f(n / 1000), 't'] : [f(n, 0), 'kg'];
+const kilos = n => [f(n, 0), 'kg']; // always kilograms, also for big totals
 const name = w => w.n || Object.keys(mus(w)).map((m, i) => i ? m.toLowerCase() : m).slice(0, 4).join(', ') || 'Workout';
 const mins = w => Math.max(1, Math.round(((w.end || w.start) - w.start) / 6e4));
 const hist = (x, before = Infinity, skip) => past().filter(([i, w]) => i !== skip && w.start < before).map(([i, w]) => ({ i, t: w.start, s: w.ex.filter(e => e.x === x).flatMap(work) })).filter(h => h.s.length);
@@ -1033,7 +1033,7 @@ let wh = 0; document.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.
 
 /* ===== backup and restore, phone version ===== */
 const backupInfo = () => { const t = ls.get('backup', 0); return t ? 'Last: ' + when(t) : 'Not saved yet'; };
-const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-25-11bc82</span></span>${I.chev}</button></div>`;
+const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-25-03ae40</span></span>${I.chev}</button></div>`;
 /* the app restarts itself for a new version, never while something is being typed or edited */
 if (navigator.standalone === true) document.documentElement.classList.add('ios');
 const calmNow = () => ['home', 'his', 'sum', 'lib', 'set', 'det'].includes(cur().v) && !$('dlg').open && !$('drw').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && !drag && !moving;
