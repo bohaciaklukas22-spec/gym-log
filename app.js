@@ -138,85 +138,22 @@ let from = null, moving = null;
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), EASE = 'cubic-bezier(.32,.72,0,1)';
 const settle = () => { const f = moving; moving = null; f?.(); };
 function ghost(cls) {
-  const a = $('app'), b = box(a), g = a.cloneNode(true), ins = [...a.children].map(e => box(e)), kids = [...g.children]; ins.forEach((q, i) => { if (q.top > vh() + 40) kids[i].remove(); else if (q.bottom < -40 && q.bottom > q.top) { kids[i].textContent = ''; kids[i].style.cssText = `height:${q.bottom - q.top}px;padding:0;border:0;flex:none`; } }); g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+  const a = $('app'), b = box(a), g = a.cloneNode(true); g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
   g.className = 'app ghost ' + cls; g.setAttribute('aria-hidden', 'true'); g.inert = true; Object.assign(g.style, { top: b.top + 'px', left: b.left + 'px', width: b.width + 'px' });
   if (!$('top').hidden) { const h = $('top').cloneNode(true); h.removeAttribute('id'); Object.assign(h.style, { position: 'absolute', top: -b.top + 'px', left: 0, right: 0 }); g.append(h); }
-  document.body.append(plain(g)); return g;
+  document.body.append(g); return g;
 }
 const lower = () => ({ t: vh() * .55, l: vw() * .2, r: vw() * .8, b: vh() * .75 });
-/* the tapped card itself grows into the new screen. Only moving, scaling and fading is animated, so the phone never has to redraw while it runs:
-   win moves and scales, inside it cut slides up and page slides back down by the same distance, which cuts the page to the height of the card */
-const mix = (a, b, p) => a + (b - a) * p, SOFT = 'cubic-bezier(.22,.8,.2,1)', NN = 36, spring = t => (1 - (1 + 8.5 * t) * Math.exp(-8.5 * t)) / (1 - 9.5 * Math.exp(-8.5)), PS = [...Array(NN + 1)].map((_, i) => spring(i / NN)), node = (c, ...l) => { const d = document.createElement('div'); d.className = c; d.append(...l.filter(Boolean)); return d; };
-function cardOf(r) { // a copy of the tapped card, inside a copy of its parent so it keeps its look
-  const e = r?.n; if (!e?.parentNode?.cloneNode || !e.isConnected) return r?.k || null; const w = e.parentNode.cloneNode(false), c = e.cloneNode(true); for (const x of [w, c, ...c.querySelectorAll('[id]')]) x.removeAttribute('id');
-  w.style.cssText = `all:unset;position:absolute;left:0;top:0;display:block;transform-origin:0 0;will-change:opacity;width:${r.r - r.l}px;height:${r.b - r.t}px`; Object.assign(c.style, { margin: 0, width: '100%', height: '100%', boxSizing: 'border-box' }); w.append(c); delete r.n; return r.k = w;
-}
-function morph(r, k, g, b, open, ms) { // g: copy of the page, b: where the page lies, r: the card
-  const W = b.width, H = vh(), rw = Math.max(20, r.r - r.l), rh = Math.max(20, r.b - r.t), k0 = rw / W, o = { duration: ms, easing: 'linear', fill: 'both' }, l = [];
-  Object.assign(g.style, { position: 'absolute', left: 0, zIndex: 0 }); const grey = node('grey'), page = node('page', g, grey, node('edge')), cut = node('cut', page, node('edge low')), win = node('win', cut, k); Object.assign(win.style, { left: b.left + 'px', width: W + 'px', height: H + 'px' }); win.inert = true; win.setAttribute('aria-hidden', 'true'); document.body.append(win);
-  const run = (e, f, x = {}) => { const q = open ? f : f.map(z => ({ ...z, ...(z.offset != null ? { offset: 1 - z.offset } : {}) })).reverse(), z = e.animate(q, { ...o, ...x }); l.push(z); return z; }, P = open ? PS : PS.map(p => 1 - p).reverse(), up = P.map(p => Math.max(0, H - mix(rh, H, p) / mix(k0, 1, p)));
-  const main = run(win, P.map(p => ({ transform: `translate3d(${mix(r.l - b.left, 0, p)}px,${mix(r.t, 0, p)}px,0) scale(${mix(k0, 1, p)})` }))); run(cut, up.map(v => ({ transform: `translate3d(0,${-v}px,0)` }))); run(page, up.map(v => ({ transform: `translate3d(0,${v}px,0)` })));
-  const fade = (e, inn, out) => l.push(e.animate((open ? inn : out).map(([opacity, offset]) => ({ opacity, offset })), o)); // opening and closing have their own moments: [how visible, when]
-  fade(grey, [[1, 0], [1, .06], [0, .4], [0, 1]], [[0, 0], [1, .3], [1, 1]]); for (const e of win.querySelectorAll('.edge')) fade(e, [[1, 0], [1, .3], [0, .75], [0, 1]], [[0, 0], [1, .15], [1, 1]]); if (k0 < .5) fade(cut, [[0, 0], [1, .14], [1, 1]], [[1, 0], [1, .3], [0, .55], [0, 1]]);
-  if (k) { k.style.transform = `scale(${1 / k0})`; fade(k, [[1, 0], [1, .04], [0, .26], [0, 1]], [[0, 0], [0, .1], [1, .36], [1, 1]]); } else fade(win, [[0, 0], [1, .2], [1, 1]], [[1, 0], [1, .15], [0, .45], [0, 1]]);
-  if (open) comeIn([...g.children].filter(e => e.offsetHeight && !e.classList.contains('top')), 0, 22, 70, ms - 70); // the parts of the page arrive one after another
-  return [main, win];
-}
-/* parts of a screen float in one after another; all of them are at rest after ms */
-const comeIn = (l, x, y, wait, ms) => { if (calm.matches) return; l = l.slice(0, 9); const step = Math.min(38, ms * .4 / Math.max(1, l.length)); l.forEach((e, i) => e.animate([{ opacity: 0, transform: `translate3d(${x}px,${y}px,0)`, easing: SOFT }, { opacity: 1, transform: 'translate3d(0,0,0)' }], { duration: ms * .6, delay: wait + i * step, fill: 'backwards' })); };
-const veil = (open, ms) => { const v = node('veil'); document.body.append(v); v.animate(open ? [{ opacity: 0, easing: SOFT }, { opacity: .7 }] : [{ opacity: .7, easing: SOFT }, { opacity: 0 }], { duration: ms, fill: 'both' }); return v; };
-const footIn = ms => { for (const e of $('foot').children) e.animate([{ opacity: 0 }, { opacity: 0, offset: .55 }, { opacity: 1 }], { duration: ms }); };
-function play(main, gone) { moving = () => { main.cancel(); gone.forEach(e => e.remove()); }; const m = moving; main.onfinish = () => { if (moving === m) settle(); }; }
-function expand(r, change) { // the old screen stays in front as a copy, the new one waits ready behind it
-  settle(); if (calm.matches) return change(); r ||= lower(); const ms = 600, k = cardOf(r), old = ghost('front'), ft = plain($('foot').cloneNode(true)); ft.removeAttribute('id'); ft.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); ft.inert = true;
-  change(); footIn(ms); document.body.append(ft); for (const e of ft.children) e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }); const v = veil(true, ms), b = box($('app')), [main, win] = morph(r, k, ghost(''), b, true, ms); play(main, [old, v, win, ft]);
+const clip = (el, r) => { const b = box(el); r ??= { t: 0, l: b.left, r: b.right, b: vh(), c: 0 }; return `inset(${Math.max(0, r.t - b.top)}px ${Math.max(0, b.right - r.r)}px ${Math.max(0, b.bottom - r.b)}px ${Math.max(0, r.l - b.left)}px round ${r.c ?? 22}px)`; };
+function expand(r, change) {
+  settle(); if (calm.matches) return change(); const g = ghost('under'); change(); const a = $('app'), an = a.animate([{ clipPath: clip(a, r || lower()), backgroundColor: '#3a3a40' }, { clipPath: clip(a), backgroundColor: '#000' }], { duration: 440, easing: EASE });
+  for (const c of [...a.children].slice(0, 25)) c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); g.animate([{ opacity: 1 }, { opacity: .3 }], { duration: 440, fill: 'forwards' });
+  moving = () => { an.cancel(); g.remove(); }; const m = moving; an.onfinish = () => { if (moving === m) settle(); };
 }
 function collapse(r, change) {
-  settle(); if (calm.matches) return change(); r ||= lower(); const ms = 520, g = ghost(''); change(); footIn(ms); const v = veil(false, ms), [main, win] = morph(r, r.k, g, box($('app')), false, ms); play(main, [v, win]);
-}
-/* ===== the bubble under the chosen tab: it stretches like a drop, flows over through a thin neck and closes again ===== */
-const BUB = [['nav', 'nav.bar'], ['seg', '#app .seg'], ['hr', '#app .hr'], ['c0', '#app .chips', 0], ['c1', '#app .chips', 1], ['c2', '#app .chips', 2]], bub = {}; // bub: i = chosen button, a, b, p = on the way from a to b
-const bubEl = k => { const [, q, n] = BUB.find(z => z[0] === k); return document.querySelectorAll(q)[n || 0]; }, bubOn = el => { const l = [...el.children].filter(e => e.tagName === 'BUTTON'), on = l.filter(e => e.getAttribute('aria-pressed') === 'true' || e.hasAttribute('aria-current')); return on.length === 1 ? l.indexOf(on[0]) : -1; };
-function drop1(A, B, p) { // outline of the drop between two buttons
-  const flip = B.x < A.x, X = v => flip ? -v : v, [a0, a1] = flip ? [-A.x - A.w, -A.x] : [A.x, A.x + A.w], [b0, b1] = flip ? [-B.x - B.w, -B.x] : [B.x, B.x + B.w], H = mix(A.h, B.h, p) / 2, cy = mix(A.y + A.h / 2, B.y + B.h / 2, p), c1 = v => Math.max(0, Math.min(1, v)), out = v => 1 - (1 - c1(v)) ** 2.2, inn = v => c1(v) ** 2.2, sm = v => { v = c1(v); return v * v * (3 - 2 * v); };
-  const R = mix(a1, b1, out(p / .85)), L = mix(a0, b0, inn((p - .15) / .85)), hw = mix(H * .9, b1 - b0, sm((p - .2) / .8)), tw = mix(a1 - a0, H * .9, sm(p / .8)), hh = H * mix(.55, 1, sm((p - .15) / .75)), th = H * mix(1, .55, sm((p - .1) / .75)), hl = Math.max(L, R - hw), tr = Math.min(R, L + tw);
-  const cap = (x, l, r, q) => { if (x <= l || x >= r) return 0; const e = Math.min(q, (r - l) / 2), d = Math.min(x - l, r - x); return d >= e ? q : q * Math.sqrt(1 - ((e - d) / e) ** 2); }, gap = hl - tr, neck = H * mix(1, .17, sm(gap / 26)), m0 = (L + tr) / 2, m1 = (hl + R) / 2;
-  const half = x => { let v = Math.max(cap(x, L, tr, th), cap(x, hl, R, hh)); if (x > m0 && x < m1) { const g0 = tr - th * .6, g1 = hl + hh * .6, e = mix(th, hh, sm((x - m0) / (m1 - m0))), u = g1 <= g0 ? 1 : c1(Math.abs((x - (g0 + g1) / 2) / ((g1 - g0) / 2))); v = Math.max(v, mix(Math.min(neck, e), e, u ** 3)); } return v; };
-  const N = 60, up = [], dn = []; for (let i = 0; i <= N; i++) { const x = mix(L, R, (1 - Math.cos(Math.PI * i / N)) / 2), v = half(x); up.push([X(x), cy - v]); dn.push([X(x), cy + v]); } const P = up.concat(dn.reverse()), M = i => { const a = P[i % P.length], b = P[(i + 1) % P.length]; return `${((a[0] + b[0]) / 2).toFixed(2)} ${((a[1] + b[1]) / 2).toFixed(2)}`; }; return 'M' + M(P.length - 1) + P.map((q, i) => `Q${q[0].toFixed(2)} ${q[1].toFixed(2)} ${M(i)}`).join('') + 'Z';
-}
-const ink = (v, p) => { const c = v.getContext('2d'), P = new Path2D(p); c.setTransform(v._d, 0, 0, v._d, 0, 0); c.clearRect(0, 0, v.width, v.height); c.fillStyle = v._c; c.fill(P); if (v._s) { c.lineWidth = .8; c.strokeStyle = v._s; c.stroke(P); } };
-function bubDraw(k) {
-  const el = bubEl(k), q = bub[k]; if (!el || !q) return; if (q.a != null && q.m && q.m.el === el && q.m.a === q.a && q.m.b === q.b && q.m.v.isConnected) return ink(q.m.v, drop1(q.m.A, q.m.B, q.p)); el.classList.add('gy'); const l = [...el.children].filter(e => e.tagName === 'BUTTON'), pad = k === 'nav' ? [2, 3] : [0, 0], R = i => { const e = l[i]; return e && { x: e.offsetLeft + pad[0], y: e.offsetTop + pad[1], w: e.offsetWidth - 2 * pad[0], h: e.offsetHeight - 2 * pad[1] }; }, A = R(q.a ?? q.i), B = R(q.b ?? q.i); if (!A || !B) return;
-  let v = el.querySelector(':scope > .bub'); if (!v) { v = document.createElement('canvas'); v.className = 'bub'; v.setAttribute('aria-hidden', 'true'); el.prepend(v); el.classList.add('gy'); }
-  q.m = q.a == null ? null : { el, v, A, B, a: q.a, b: q.b }; const cs = getComputedStyle(v), d = Math.min(3, devicePixelRatio || 1) * Z, w = el.clientWidth, t = el.clientHeight; v._d = d; v._c = cs.color; v._s = k === 'nav' ? cs.borderTopColor : ''; if (v.width !== Math.round(w * d) || v.height !== Math.round(t * d)) { v.width = Math.round(w * d); v.height = Math.round(t * d); } ink(v, drop1(A, B, q.a == null ? 0 : q.p));
-}
-function bubRun(k, a, b, p, end) { // flows from where it is to one of the two ends
-  const q = bub[k] ??= {}; cancelAnimationFrame(q.f); Object.assign(q, { a, b, p, i: end ? b : a }); const stop = () => { delete q.a; delete q.b; q.p = 0; bubDraw(k); }; if (calm.matches || p === end) return stop(); const ms = Math.max(160, 480 * Math.abs(end - p)), free = p > 0 && p < 1; let t0 = 0, u = 0;
-  const go = t => { u = Math.min(1, u + (t0 ? Math.min(34, t - t0) : 0) / ms); t0 = t; q.p = mix(p, end, free ? 1 - (1 - u) ** 2 : u * u * (3 - 2 * u)); if (u === 1) return stop(); bubDraw(k); q.f = requestAnimationFrame(go); }; bubDraw(k); q.f = requestAnimationFrame(go);
-}
-const bubTo = (k, i) => { const q = bub[k]; if (!q || q.i === i || i < 0) return; const el = bubEl(k), l = el && [...el.children].filter(e => e.tagName === 'BUTTON'); if (!l || !l[q.i] || !l[i] || Math.abs(l[q.i].offsetTop - l[i].offsetTop) > 4) { cancelAnimationFrame(q.f); bub[k] = { i }; return bubDraw(k); } bubRun(k, q.i, i, 0, 1); };
-function bubbles() { // after every drawing of the screen
-  for (const [k] of BUB) { const el = bubEl(k), i = el ? bubOn(el) : -1; if (i < 0) { cancelAnimationFrame(bub[k]?.f); delete bub[k]; continue; } if (!bub[k]) bub[k] = { i }; else if (bub[k].i !== i) { bubTo(k, i); continue; } bubDraw(k); }
-}
-let bd = null; // a finger on the bar pulls the bubble along
-document.addEventListener('touchstart', e => { const el = e.touches.length === 1 && e.target.closest('nav.bar,.seg,.hr'), k = el && BUB.find(z => bubEl(z[0]) === el)?.[0]; bd = k && bub[k] ? { k, el, x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
-document.addEventListener('touchmove', e => {
-  if (!bd) return; const t = e.touches[0]; if (!bd.on) { const dx = Math.abs(t.clientX - bd.x), dy = Math.abs(t.clientY - bd.y); if (dx < 7 && dy < 7) return; if (dy > dx) { bd = null; return; } bd.on = true; settle(); }
-  if (e.cancelable) e.preventDefault(); if (!bd.el.isConnected) bd.el = bubEl(bd.k); if (!bd.el) { bd = null; return; } const l = [...bd.el.children].filter(z => z.tagName === 'BUTTON'), c = l.map((z, i) => [i, box(z).left + box(z).width / 2]).filter(z => !l[z[0]].classList.contains('plus')), x = t.clientX / Z, q = bub[bd.k]; if (!q) return; cancelAnimationFrame(q.f);
-  let n = c.findIndex(z => z[1] > x); n = n < 0 ? c.length - 1 : Math.max(1, n); const [a, xa] = c[n - 1], [b, xb] = c[n], p = Math.max(0, Math.min(1, (x - xa) / (xb - xa))); Object.assign(q, { a, b, p }); bubDraw(bd.k);
-}, { passive: false });
-const letGo = ok => { const d = bd; bd = null; if (!d?.on) return; const q = bub[d.k], el = bubEl(d.k); if (!q || !el || q.a == null) return; const was = q.i, { a, b, p } = q, end = ok ? +(p > .5) : null, to = ok ? end ? b : a : was; if (to === a || to === b) bubRun(d.k, a, b, p, +(to === b)); else { delete q.a; delete q.b; bubDraw(d.k); } if (to !== was) [...el.children].filter(z => z.tagName === 'BUTTON')[to].click(); };
-document.addEventListener('touchend', () => letGo(true)); document.addEventListener('touchcancel', () => letGo(false));
-/* tabs and months slide in from the side they lie on */
-const slideIn = (sel, dir) => { if (calm.matches) return; const l = [...document.querySelectorAll(sel)].filter(e => e.offsetHeight); if (l.length === 1) return l[0].animate([{ transform: `translate3d(${dir * 100}%,0,0)`, opacity: 0, easing: SOFT }, { transform: 'translate3d(0,0,0)', opacity: 1 }], { duration: 460 }); comeIn(l, dir * 70, 0, 0, 560); };
-const fillUp = () => { if (!calm.matches) document.querySelectorAll('#app .yb i,#app .tr i,#app .bb').forEach((e, i) => { e.style.transformOrigin = '0 0'; e.animate([{ transform: 'scaleX(0)', easing: SOFT }, { transform: 'scaleX(1)' }], { duration: 700, delay: 120 + Math.min(i, 9) * 40, fill: 'backwards' }); }); };
-/* numbers and bars of the running exercise flow from the old value to the new one */
-const meters = () => { const o = {}; document.querySelectorAll('#app .ch').forEach(c => c.querySelectorAll(':scope > div').forEach((d, i) => { const b = d.querySelector('b')?.firstChild, z = d.querySelector('.hb i'); if (b && z) o[c.parentNode.id + i] = { t: b, n: parseFloat(b.textContent.replace(/,/g, '')) || 0, z, w: parseFloat(z.style.width) || 0 }; })); const a = document.querySelectorAll('#aim .ab'); a.forEach((e, i) => { o['aim' + i] = { on: e.querySelectorAll('.on,.hi').length, e }; }); return o; };
-function flow(was) {
-  if (calm.matches) return; const now = meters(); for (const k in now) { const a = was[k], b = now[k]; if (!a) continue;
-    if (b.e) { [...b.e.children].slice(a.on, b.on).forEach(e => { e.style.transformOrigin = '0 0'; e.animate([{ transform: 'scaleX(0)', easing: SOFT }, { transform: 'scaleX(1)' }], { duration: 480 }); }); continue; }
-    if (b.w !== a.w && b.w) { b.z.style.transformOrigin = '0 0'; b.z.animate([{ transform: `scaleX(${a.w / b.w})`, easing: SOFT }, { transform: 'scaleX(1)' }], { duration: 600 }); }
-    if (b.n !== a.n) { const end = b.t.textContent, d = /\./.test(end) ? 1 : 0; let t0 = 0; const go = t => { t0 ||= t; const p = Math.min(1, (t - t0) / 520); b.t.textContent = p < 1 ? f(mix(a.n, b.n, spring(p)), d) : end; if (p < 1 && b.t.isConnected) requestAnimationFrame(go); }; b.t.textContent = f(a.n, d); requestAnimationFrame(go); } }
+  settle(); if (calm.matches) return change(); const g = ghost('over'), full = clip(g); change();
+  const an = g.animate([{ clipPath: full, opacity: 1, backgroundColor: '#000' }, { opacity: 1, offset: .7 }, { clipPath: clip(g, r || lower()), opacity: 0, backgroundColor: '#3a3a40' }], { duration: 380, easing: EASE, fill: 'forwards' });
+  moving = () => g.remove(); const m = moving; an.onfinish = () => { if (moving === m) settle(); };
 }
 /* cards that open in place change their height smoothly */
 function unfold(sel) {
@@ -240,7 +177,6 @@ const sw = '<span class="sw"><i></i></span>';
 const starI = on => `<svg width="24" height="24" style="flex:none" viewBox="0 0 24 24" fill="${on ? '#ffd23f' : 'none'}" stroke="${on ? '#ffd23f' : '#8a8a92'}" stroke-width="1.800" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.500l2.900 6.100 6.700.900-4.900 4.600 1.200 6.600L12 17.500l-5.900 3.200 1.200-6.600L2.400 9.500l6.700-.900z"/></svg>`;
 const TABS = ['home', 'his', 'sum', 'lib'], NAV = [['home', 'Home', '<path d="M4 11l8-7 8 7v9H4z"/>'], ['his', 'History', '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'], 0, ['sum', 'Summary', '<circle cx="12" cy="4.500" r="2.500"/><path d="M5 9h14M9 9v12M15 9v12M9 15h6"/>'], ['lib', 'Library', '<path d="M5 4v16M10 4v16M14 5l5 15"/>']];
 /* the header of the main windows stays in place while they change under it */
-const plain = e => { e.querySelectorAll('.bub').forEach(x => x.remove()); e.querySelectorAll('.gy').forEach(x => x.classList.remove('gy')); return e; };
 const swap = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } };
 function topDraw(v) {
   const [a, h, r] = $('top').children; swap(a, avatar()); swap(h, v === 'home' ? day(Date.now(), { weekday: 'long' }) + ', ' + day(Date.now()) : NAV.find(n => n && n[0] === v)[1]);
@@ -254,9 +190,9 @@ function render() {
   theme();
   const c = cur(); if (['log', 'det'].includes(c.v) && !D.w[wid()]) { S = [{ v: 'home' }]; return render(); }
   const main = S.length === 1 && TABS.includes(c.v); $('top').hidden = !main; if (main) topDraw(c.v); if ($('drw').open && !$('drw').dataset.c) $('drw').innerHTML = V.menu();
-  const was = c.v === 'log' ? meters() : null; $('app').innerHTML = (main ? '<div class="hd"></div>' : '') + '<p id="note" role="status"></p>' + V[c.v](c); $('note').textContent = note;
+  $('app').innerHTML = (main ? '<div class="hd"></div>' : '') + '<p id="note" role="status"></p>' + V[c.v](c); $('note').textContent = note;
   $('foot').innerHTML = c.v === 'log' ? (D.w[wid()].on ? '<div class="bar" id="rest"></div>' : '') : TABS.includes(c.v) && S.length === 1 ? `<nav class="bar" aria-label="Main">${NAV.map(n => n ? `<button data-a="tab" data-v="${n[0]}"${n[0] === c.v ? ' aria-current="page"' : ''}>${svg(n[2])}${n[1]}</button>` : `<button class="plus" data-a="plus" aria-label="${active() ? 'Workout running, continue' : 'New workout'}">${active() ? '<span class="live"><i></i><span id="live"></span></span>' + svg('<path d="M8 5.500v13l11-6.500z" fill="currentColor"/>') : svg('<path d="M12 4v16M4 12h16"/>')}</button>`).join('')}</nav>` : '';
-  document.body.classList.toggle('run', !!$('live')); restDraw(); if ($('ll')) libList(); draw(); bubbles(); if (was) flow(was);
+  document.body.classList.toggle('run', !!$('live')); restDraw(); if ($('ll')) libList(); draw();
   ls.set('nav', { S: S.map(({ v, id, t, m, p, g }) => ({ v, id, t, m, p, g })), at: Date.now() });
 }
 
@@ -712,7 +648,6 @@ setInterval(restDraw, 500);
 function startRest(x) { rsl = restOf(x) * 1000; rest = Date.now() + rsl; try { ac ??= new (window.AudioContext || window.webkitAudioContext); ac.resume(); } catch {} restDraw(); }
 function beep() { try { for (const t of [0, .25, .5]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g).connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + .14); } } catch {} }
 function toast(t, u) { undo = u || null; $('toast').innerHTML = `<span>${esc(t)}</span>${u ? '<button data-a="undo">Undo</button>' : ''}`; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => { $('toast').hidden = true; undo = null; }, u ? 7000 : 3500); }
-{ const d = $('dlg'), shut = d.close.bind(d); d.close = () => { if (d.open && !calm.matches) { const g = d.cloneNode(true); g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); g.inert = true; g.style.cssText = 'position:fixed;inset:0;z-index:10;animation:none'; document.body.append(g); g.animate([{ transform: 'none', opacity: 1, easing: SOFT }, { transform: 'translate3d(0,70px,0) scale(.96)', opacity: 0 }], { duration: 260, fill: 'forwards' }).onfinish = () => g.remove(); } shut(); }; }
 let opts = []; function ask(h, p, o) { opts = o; $('dlg').innerHTML = `<h2>${esc(h)}</h2>${p ? `<p>${esc(p)}</p>` : ''}<div class="stack">${o.map(([l, , c], i) => `<button class="${c || 'sec'}" data-a="opt" data-x="${i}">${esc(l)}</button>`).join('')}<button class="sec" style="background:none" data-a="opt" data-x="-1">Cancel</button></div>`; $('dlg').showModal(); }
 
 /* ===== actions ===== */
@@ -753,7 +688,7 @@ const running = () => { if (!active()) return false; S = [{ v: 'home' }, { v: 'l
 const A = {
   back, opt(v, d) { $('dlg').close(); opts[d.x]?.[1](); }, undo() { const u = undo; $('toast').hidden = true; undo = null; u?.(); },
   menu() { const d = $('drw'); if (d.open) return; settle(); d.innerHTML = V.menu(); d.showModal(); d.focus(); d.scrollTop = 0; }, mx() {},
-  tab(v) { slideTo(v); }, go(v, d) { go(v, { m: d.m, p: d.p, g: d.g, id: d.id }); }, sett(v) { const o = ['w', 'y', 'b', 'r'], d = o.indexOf(v) - o.indexOf(cur().t || 'w'); delete F.mo; cur().t = v; render(); if (d) { slideIn('#app > :not(.seg):not(.hd:empty)', Math.sign(d)); fillUp(); } },
+  tab(v) { slideTo(v); }, go(v, d) { go(v, { m: d.m, p: d.p, g: d.g, id: d.id }); }, sett(v) { delete F.mo; cur().t = v; render(); },
   plus() { active() ? go('log') : go('new'); }, day(v) { const l = past().filter(([, w]) => iso(w.start) === v); l.length === 1 ? go('det', { id: l[0][0] }) : go('his', { d: v }); }, det(v) { go('det', { id: v }); },
   jump(v, d) { expand(from, () => { S = [{ v, ...(d.t ? { t: d.t } : {}) }]; render(); scrollTo(0, 0); }); }, more() { cur().more = true; render(); },
   avdel() { if (!can('s')) return; const s = cfg(), o = s.av; delete s.av; put('s', 'main', s); render(); assets?.delete(o).catch(() => {}); },
@@ -765,7 +700,7 @@ const A = {
     const w = D.w[id], e = fill(v); let at = w.ex.length; if (n?.rep != null) { at = n.rep; w.ex[at] = e; } else { if (w.on) { at = w.ex.findIndex(q => !q.f && !q.s.some(z => z.d)); if (at < 0) at = w.ex.length; } w.ex.splice(at, 0, e); fillSlot(w, v); } put('w', id, w);
     const i = S.findLastIndex(s => s.v === 'log'); expand(from, () => { S = i < 0 ? [{ v: 'home' }, { v: 'log' }] : S.slice(0, i + 1); cur().op = at; render(); scrollTo(0, 0); toNow(); });
   },
-  hmon(v) { F.hm = Math.max(0, (F.hm || 0) + +v); delete F.hl; render(); slideIn('#app .mo', +v > 0 ? -1 : 1); }, hmore() { F.hl = (F.hl || 10) + 20; render(); }, ym(v) { delete F.mo; F.ym = F.ym === v ? '' : v; render(); scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); },
+  hmon(v) { F.hm = Math.max(0, (F.hm || 0) + +v); delete F.hl; render(); }, hmore() { F.hl = (F.hl || 10) + 20; render(); }, ym(v) { delete F.mo; F.ym = F.ym === v ? '' : v; render(); scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); },
   zoom(v) { setZoom(+v ? Z + +v : 1); ls.set('zoom', Z); render(); },
   slotp(v, d) { const q = D.w[wid()].slots[d.x], m = sm(q), p = sp(q); go(stepOf(m, p), { m, ...(p ? { p } : {}) }); },
   slotx(v, d) { const id = wid(), w = D.w[id], q = w.slots.splice(d.x, 1)[0]; if (!w.slots.length) delete w.slots; put('w', id, w); render(); toast(slotL(q) + ' removed.', () => { const z = D.w[id]; if (z?.on) { (z.slots ??= []).splice(d.x, 0, q); put('w', id, z); render(); } }); },
@@ -891,7 +826,7 @@ const A = {
   }
 };
 $('drw').addEventListener('click', e => { const r = $('drw').getBoundingClientRect(); if (e.target === $('drw') && (e.clientX > r.right || e.clientX < r.left)) shutMenu(); });
-document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || drag?.g) return; if (b.closest('#drw')) { if ($('drw').dataset.c) return; if (b.dataset.a !== 'avdel') shutMenu(); } const d = b.dataset, q = box(b); from = { t: q.top, l: q.left, r: q.right, b: q.bottom, c: parseFloat(getComputedStyle(b).borderRadius) || 16, n: b }; A[d.a](d.v, { ...d, x: +d.x, y: +d.y }); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || drag?.g) return; if (b.closest('#drw')) { if ($('drw').dataset.c) return; if (b.dataset.a !== 'avdel') shutMenu(); } const d = b.dataset, q = box(b); from = { t: q.top, l: q.left, r: q.right, b: q.bottom, c: parseFloat(getComputedStyle(b).borderRadius) || 16 }; A[d.a](d.v, { ...d, x: +d.x, y: +d.y }); });
 document.addEventListener('input', e => {
   const t = e.target, i = t.dataset.i; if (i === 'k' || i === 'r') { const w = D.w[wid()], { x, y } = t.dataset, s = w.ex[x].s[y], n = num(t.value); s[i] = i === 'r' && n != null ? Math.round(n) : n; delete s.a; delete s.o; const cy = i === 'k' ? carry(w, +x, +y, n) : []; if (s.d && !s.r) { s.d = false; t.closest('.set').classList.remove('done'); } t.closest('.set').classList.remove('pre'); saveW(); if (w.on) $('aim').innerHTML = aim(w); const g = $('ch' + x), l = g && hist(w.ex[x].x, w.start, wid())[0]; if (l) { g.innerHTML = chase(w.ex[x], l.s); for (const z of [+y, ...cy]) [$(`ar${x}_${z}`).innerHTML, $(`ak${x}_${z}`).innerHTML] = setDir(w.ex[x], z, l.s); } }
   else if (i === 'sn') { const q = D.w[wid()].ex[t.dataset.x].s[t.dataset.y], v = t.value.slice(0, 120); if (v) { q.n = v; delete q.o; } else delete q.n; saveW(); tall(t); } else if (i === 'q') { F.q = t.value; libList(); } else if (i === 'nq') { cur().q = t.value; $('nl').innerHTML = newHTML(cur()); } else if (i === 'gk' || i === 'gr') F.g[i[1]] = t.value; else if (i === 'en') F.e.n = t.value; else if (i === 'tn') F.t.n = t.value; else if (i === 'bw') F.b.kg = t.value; else if (i === 'bd') F.b.d = t.value;
@@ -929,11 +864,10 @@ function peek(v) { // the neighbouring window, drawn beside the current one
 }
 const step = () => $('app').offsetWidth + 16, shift = (el, x) => { el.style.transform = `translate3d(${x}px,0,0)`; }; /* finger distance is turned into page pixels below */
 function glide(g, x, dir, v) { // finish the move: to window v, or back when v is empty
-  const a = $('app'), w = step(), end = v ? -dir * w : 0, ms = calm.matches ? 1 : Math.max(260, Math.min(520, Math.abs(end - x) * 1.3)), o = { duration: ms, fill: 'forwards' };
+  const a = $('app'), w = step(), end = v ? -dir * w : 0, ms = calm.matches ? 1 : Math.max(160, Math.min(320, Math.abs(end - x) * .9)), o = { duration: ms, easing: EASE, fill: 'forwards' };
   if (v) topDraw(v);
-  if (bub.nav && (!g || !v) && bub.nav.a != null) bubRun('nav', bub.nav.a, bub.nav.b, bub.nav.p, 0); else if (v) { const i = NAV.findIndex(n => n && n[0] === v), q = bub.nav; if (q?.a != null && q.b === i && q.i !== i) bubRun('nav', q.a, q.b, q.p, 1); else bubTo('nav', i); }
   if (v) document.querySelectorAll('nav [data-v]').forEach(n => n.dataset.v === v ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'));
-  const an = a.animate([{ transform: `translate3d(${x}px,0,0)`, easing: SOFT }, { transform: `translate3d(${end}px,0,0)` }], o); g?.animate([{ transform: `translate3d(${x + dir * w}px,0,0)`, easing: SOFT }, { transform: `translate3d(${end + dir * w}px,0,0)` }], o);
+  const an = a.animate([{ transform: `translate3d(${x}px,0,0)` }, { transform: `translate3d(${end}px,0,0)` }], o); g?.animate([{ transform: `translate3d(${x + dir * w}px,0,0)` }, { transform: `translate3d(${end + dir * w}px,0,0)` }], o);
   moving = () => { if (v) setTab(v); an.cancel(); a.style.transform = ''; g?.remove(); }; const m = moving; an.onfinish = () => { if (moving === m) settle(); };
 }
 function slideTo(v) {
@@ -942,7 +876,7 @@ function slideTo(v) {
 }
 document.addEventListener('touchstart', e => {
   const t = e.touches[0]; if (drag?.g || drag?.lock) return; drag = null; if (moving) settle(); const n = TABS.indexOf(cur().v);
-  if (e.touches.length > 1 || S.length > 1 || n < 0 || cur().d || $('dlg').open || $('drw').open || t.clientX < 20 || t.clientX > innerWidth - 20 || e.target.closest('input,select,.bar,.seg,.hr,#toast')) return;
+  if (e.touches.length > 1 || S.length > 1 || n < 0 || cur().d || $('dlg').open || $('drw').open || t.clientX < 20 || t.clientX > innerWidth - 20 || e.target.closest('input,select,.bar,#toast')) return;
   const c = e.target.closest('.chips.x'); if (c && c.scrollWidth > c.clientWidth) return; drag = { x: t.clientX, y: t.clientY, n, dx: 0, dir: 0, pts: [] };
 }, { passive: true });
 document.addEventListener('touchmove', e => {
@@ -950,7 +884,7 @@ document.addEventListener('touchmove', e => {
   if (!d.lock) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; if (Math.abs(dx) <= Math.abs(dy) * 1.2) { drag = null; return; } d.lock = true; d.off = dx; document.activeElement?.blur(); }
   if (e.cancelable) e.preventDefault(); d.dx = (dx - d.off) / Z; d.pts.push([Date.now(), t.clientX]); if (d.pts.length > 5) d.pts.shift();
   const dir = d.dx < 0 ? 1 : d.dx > 0 ? -1 : d.dir; if (dir !== d.dir) { d.g?.remove(); d.dir = dir; const v = TABS[d.n + dir]; d.g = v ? peek(v) : null; }
-  if (!d.g) d.dx *= .25; shift($('app'), d.dx); if (d.g) { shift(d.g, d.dx + dir * step()); if (bub.nav) { const i = v => NAV.findIndex(n => n && n[0] === v); cancelAnimationFrame(bub.nav.f); Object.assign(bub.nav, { a: i(TABS[d.n]), b: i(TABS[d.n + dir]), p: Math.min(1, Math.abs(d.dx) / step()) }); bubDraw('nav'); } }
+  if (!d.g) d.dx *= .25; shift($('app'), d.dx); if (d.g) shift(d.g, d.dx + dir * step());
 }, { passive: false });
 const drop = cancel => { const d = drag; drag = null; if (!d?.lock) return; const p = d.pts, sp = p.length > 1 ? (p.at(-1)[1] - p[0][1]) / Math.max(1, p.at(-1)[0] - p[0][0]) : 0, on = !cancel && d.g && (Math.abs(d.dx) > step() * .35 && sp * d.dir < .3 || sp * d.dir < -.35 && Math.abs(d.dx) > 20); glide(d.g, d.dx, d.dir || 1, on ? TABS[d.n + d.dir] : ''); };
 document.addEventListener('touchend', () => drop(false)); document.addEventListener('touchcancel', () => drop(true));
@@ -1136,7 +1070,7 @@ let wh = 0; document.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.
 
 /* ===== backup and restore, phone version ===== */
 const backupInfo = () => { const t = ls.get('backup', 0); return t ? 'Last: ' + when(t) : 'Not saved yet'; };
-const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-25-7a9db2</span></span>${I.chev}</button></div>`;
+const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-25-a9be10</span></span>${I.chev}</button></div>`;
 /* the app restarts itself for a new version, never while something is being typed or edited */
 if (navigator.standalone === true) document.documentElement.classList.add('ios');
 const calmNow = () => ['home', 'his', 'sum', 'lib', 'set', 'det'].includes(cur().v) && !$('dlg').open && !$('drw').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && !drag && !moving;
