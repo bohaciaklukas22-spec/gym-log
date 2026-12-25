@@ -177,6 +177,8 @@ dialog[open],dialog[open]::backdrop,#toast:not([hidden]),#drw[open],#drw[open]::
 /* add exercise is always at hand next to the rest timer */
 #rest{right:calc(max(12px,calc(50% - 240px/var(--z) + 12px)) + 78px);padding:0 10px 0 18px;gap:5px}#rest button{padding:0 9px}#rest .pill{padding:0 13px}.addf{position:fixed;z-index:5;right:max(12px,calc(50% - 240px/var(--z) + 12px));bottom:calc(14px + env(safe-area-inset-bottom));width:70px;height:70px;border-radius:35px;background:var(--ac);color:var(--on);display:grid;place-items:center}.addf svg{width:30px;height:30px}
 @media(max-width:380px){#rest{padding:0 8px 0 15px;gap:4px}#rest button{padding:0 7px;font-size:14px}#rest .pill{padding:0 11px}#rest .g b{font-size:22px}}#rest button{text-align:center}.bigz #rest{right:calc(max(12px,calc(50% - 240px/var(--z) + 12px)) + 64px);padding:0 6px 0 13px;gap:3px;height:60px}.bigz #rest button,.bigz #rest [data-a=rset]{padding:0 5px;font-size:13px;min-width:36px;height:40px}.bigz #rest [data-a=rset]{font-size:19px}.bigz #rest .g b{font-size:20px}.bigz .addf{width:58px;height:60px}
+/* outlines switched off in Settings; the space stays, so nothing moves */
+.noline .card,.noline .big,.noline .list,.noline .bar,.noline .rec div,.noline dialog,.noline .ex.now,.noline .bot.op,.noline .chs button,.noline #pk>[data-a=lopen]{border-color:transparent}
 </style></head><body>
 <main id="app" class="app"><h1>Gym log</h1><p class="dim">Loading your workouts…</p></main>
 <header id="top" class="hd top" hidden><button data-a="menu" aria-label="Open menu"></button><h1></h1><div></div></header>
