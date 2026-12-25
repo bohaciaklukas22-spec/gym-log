@@ -135,7 +135,7 @@ setZoom(ls.get('zoom', 1));
 
 /* ===== motion: pages grow out of what was tapped and shrink back into it ===== */
 let from = null, moving = null;
-const calm = matchMedia('(prefers-reduced-motion: reduce)'), EASE = 'cubic-bezier(.32,.72,0,1)';
+const calm = { matches: true }, /* no animations when something opens, closes or switches; only a finger can drag a window */ EASE = 'cubic-bezier(.32,.72,0,1)';
 const settle = () => { const f = moving; moving = null; f?.(); };
 function ghost(cls) {
   const a = $('app'), b = box(a), g = a.cloneNode(true); g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
@@ -864,15 +864,15 @@ function peek(v) { // the neighbouring window, drawn beside the current one
 }
 const step = () => $('app').offsetWidth + 16, shift = (el, x) => { el.style.transform = `translate3d(${x}px,0,0)`; }; /* finger distance is turned into page pixels below */
 function glide(g, x, dir, v) { // finish the move: to window v, or back when v is empty
-  const a = $('app'), w = step(), end = v ? -dir * w : 0, ms = calm.matches ? 1 : Math.max(160, Math.min(320, Math.abs(end - x) * .9)), o = { duration: ms, easing: EASE, fill: 'forwards' };
+  const a = $('app'), w = step(), end = v ? -dir * w : 0, ms = Math.max(160, Math.min(320, Math.abs(end - x) * .9)), o = { duration: ms, easing: EASE, fill: 'forwards' };
   if (v) topDraw(v);
   if (v) document.querySelectorAll('nav [data-v]').forEach(n => n.dataset.v === v ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'));
   const an = a.animate([{ transform: `translate3d(${x}px,0,0)` }, { transform: `translate3d(${end}px,0,0)` }], o); g?.animate([{ transform: `translate3d(${x + dir * w}px,0,0)` }, { transform: `translate3d(${end + dir * w}px,0,0)` }], o);
   moving = () => { if (v) setTab(v); an.cancel(); a.style.transform = ''; g?.remove(); }; const m = moving; an.onfinish = () => { if (moving === m) settle(); };
 }
 function slideTo(v) {
-  settle(); const i = TABS.indexOf(cur().v), n = TABS.indexOf(v); if (S.length > 1 || i < 0 || cur().d) return expand(from, () => setTab(v)); if (i === n) { scrollTo({ top: 0, behavior: 'smooth' }); if (cur().t) setTab(v); return; }
-  const dir = n > i ? 1 : -1, g = peek(v); shift(g, dir * step()); glide(g, 0, dir, v);
+  settle(); const i = TABS.indexOf(cur().v), n = TABS.indexOf(v); if (S.length > 1 || i < 0 || cur().d) return expand(from, () => setTab(v)); if (i === n) { scrollTo(0, 0); if (cur().t) setTab(v); return; }
+  setTab(v);
 }
 document.addEventListener('touchstart', e => {
   const t = e.touches[0]; if (drag?.g || drag?.lock) return; drag = null; if (moving) settle(); const n = TABS.indexOf(cur().v);
@@ -1070,7 +1070,7 @@ let wh = 0; document.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.
 
 /* ===== backup and restore, phone version ===== */
 const backupInfo = () => { const t = ls.get('backup', 0); return t ? 'Last: ' + when(t) : 'Not saved yet'; };
-const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-25-79f66b</span></span>${I.chev}</button></div>`;
+const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-25-87419c</span></span>${I.chev}</button></div>`;
 /* the app restarts itself for a new version, never while something is being typed or edited */
 if (navigator.standalone === true) document.documentElement.classList.add('ios');
 const calmNow = () => ['home', 'his', 'sum', 'lib', 'set', 'det'].includes(cur().v) && !$('dlg').open && !$('drw').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && !drag && !moving;

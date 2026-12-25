@@ -172,6 +172,8 @@ body:has(.ex.now) #toast{bottom:auto;top:calc(66px + env(safe-area-inset-top))}
 .sw{width:64px;height:28px;border-radius:14px;padding:2px;background:#39393d}.sw i{width:39px;height:24px;border-radius:12px}[aria-pressed=true]>.sw{background:#30d158}
 .seg{border-radius:21px}.seg button{height:36px;border-radius:18px;position:relative}.seg button::after{content:"";position:absolute;inset:-4px 0}.seg [aria-pressed=true]{background:#48484a}
 .app{overflow-x:clip}
+/* windows, menus and messages appear at once */
+dialog[open],dialog[open]::backdrop,#toast:not([hidden]),#drw[open],#drw[open]::backdrop{animation:none}#drw::backdrop,.fold>button .chev{transition:none}
 </style></head><body>
 <main id="app" class="app"><h1>Gym log</h1><p class="dim">Loading your workouts…</p></main>
 <header id="top" class="hd top" hidden><button data-a="menu" aria-label="Open menu"></button><h1></h1><div></div></header>
