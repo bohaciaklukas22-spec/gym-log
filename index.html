@@ -151,6 +151,13 @@ claude-share:not([hidden]){display:block}
 .inst{border-color:#ffd23f!important}.inst p{margin-top:6px}input#rst{position:absolute;opacity:0;width:1px;height:1px}label.row{position:relative}label.row:focus-within{outline:2px solid #fff}
 /* iPhone blurs the strip under the status bar, so titles start a bit lower in the installed app */
 .ios .app{padding-top:calc(30px + env(safe-area-inset-top))}.ios .hd.top{padding-top:calc(30px + env(safe-area-inset-top))}.ios .ex{scroll-margin-top:calc(34px + env(safe-area-inset-top))}
+/* sets: 9 reps, 80 kg on one line; a written note gets its own line */
+.set{grid-template-columns:46px 82px 104px minmax(0,1fr) 40px;gap:0 5px;padding:1px 0}.set label{display:flex;align-items:center;font-size:14px;height:48px;white-space:nowrap}.set label input{flex:none;height:40px;margin-right:3px}.set label em{margin-left:4px}.set .nl input{width:100%;margin:0;text-overflow:ellipsis}.set .nl:has(.sn:not(:placeholder-shown)),.set .nl:focus-within{grid-row:2;grid-column:2/-1;height:36px;margin-top:-6px}.set .nl:has(.sn:not(:placeholder-shown)) input,.set .nl:focus-within input{height:32px}.set .ic{grid-column:5}
+.bigz .set{grid-template-columns:46px 76px 98px minmax(0,1fr) 36px;gap:0 2px}
+/* during a workout messages come at the top, the buttons below stay free */
+body:has(.ex.now) #toast{bottom:auto;top:calc(66px + env(safe-area-inset-top))}
+.hl .g{overflow:hidden}.hl .g .xs{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.todo{display:grid;grid-template-columns:1fr 1fr;gap:8px 28px;margin-top:12px}.todo div{display:flex;align-items:center;gap:8px}.todo span{flex:1}
 </style></head><body>
 <main id="app" class="app"><h1>Gym log</h1><p class="dim">Loading your workouts…</p></main>
 <header id="top" class="hd top" hidden><button data-a="menu" aria-label="Open menu"></button><h1></h1><div></div></header>
