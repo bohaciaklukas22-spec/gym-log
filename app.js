@@ -138,37 +138,37 @@ let from = null, moving = null;
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), EASE = 'cubic-bezier(.32,.72,0,1)';
 const settle = () => { const f = moving; moving = null; f?.(); };
 function ghost(cls) {
-  const a = $('app'), b = box(a), g = a.cloneNode(true); g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+  const a = $('app'), b = box(a), g = a.cloneNode(true), ins = [...a.children].map(e => box(e)), kids = [...g.children]; ins.forEach((q, i) => { if (q.top > vh() + 40) kids[i].remove(); else if (q.bottom < -40 && q.bottom > q.top) { kids[i].textContent = ''; kids[i].style.cssText = `height:${q.bottom - q.top}px;padding:0;border:0;flex:none`; } }); g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
   g.className = 'app ghost ' + cls; g.setAttribute('aria-hidden', 'true'); g.inert = true; Object.assign(g.style, { top: b.top + 'px', left: b.left + 'px', width: b.width + 'px' });
   if (!$('top').hidden) { const h = $('top').cloneNode(true); h.removeAttribute('id'); Object.assign(h.style, { position: 'absolute', top: -b.top + 'px', left: 0, right: 0 }); g.append(h); }
-  document.body.append(g); return g;
+  document.body.append(plain(g)); return g;
 }
 const lower = () => ({ t: vh() * .55, l: vw() * .2, r: vw() * .8, b: vh() * .75 });
-/* the tapped card itself grows into the new screen: its frame moves from its own edges to the edges of the display, the card fades out inside it and the screen fades in; closing goes the same way back */
-const mix = (a, b, p) => a + (b - a) * p;
-function grow(el, r, n = 18) { // the screen, cut to the growing frame
-  const b = box(el), y = Math.max(0, -b.top); return [...Array(n + 1)].map((_, i) => { const p = i / n, w = mix(r.r - r.l, b.width, p), t = mix(r.b - r.t, vh(), p), k = w / b.width; return { transform: `translate(${mix(r.l, b.left, p) - b.left}px, ${mix(r.t, 0, p) - b.top - y * k}px) scale(${k})`, clipPath: `inset(${y}px 0px ${Math.max(0, b.bottom - b.top - y - t / k)}px 0px round ${mix(r.c ?? 22, 40, p) / k}px)` }; });
-}
+/* the tapped card itself grows into the new screen. Only moving, scaling and fading is animated, so the phone never has to redraw while it runs:
+   win moves and scales, inside it cut slides up and page slides back down by the same distance, which cuts the page to the height of the card */
+const mix = (a, b, p) => a + (b - a) * p, OPEN = 'cubic-bezier(.36,.08,.08,1)', node = (c, ...l) => { const d = document.createElement('div'); d.className = c; d.append(...l.filter(Boolean)); return d; };
 function cardOf(r) { // a copy of the tapped card, inside a copy of its parent so it keeps its look
   const e = r?.n; if (!e?.parentNode?.cloneNode || !e.isConnected) return r?.k || null; const w = e.parentNode.cloneNode(false), c = e.cloneNode(true); for (const x of [w, c, ...c.querySelectorAll('[id]')]) x.removeAttribute('id');
-  w.style.cssText = `all:unset;position:absolute;left:-2px;top:-2px;display:block;transform-origin:0 0;width:${r.r - r.l}px;height:${r.b - r.t}px`; Object.assign(c.style, { margin: 0, width: '100%', height: '100%', boxSizing: 'border-box' }); w.append(c); delete r.n; return r.k = w;
+  w.style.cssText = `all:unset;position:absolute;left:0;top:0;display:block;transform-origin:0 0;will-change:opacity;width:${r.r - r.l}px;height:${r.b - r.t}px`; Object.assign(c.style, { margin: 0, width: '100%', height: '100%', boxSizing: 'border-box' }); w.append(c); delete r.n; return r.k = w;
 }
-function frame(r, k, b, open, o) { // the frame with the card in it, on top of the screen
-  const f = document.createElement('div'); f.className = 'shell'; f.inert = true; f.setAttribute('aria-hidden', 'true'); if (k) f.append(k); document.body.append(f); const go = q => open ? q : q.map(z => ({ ...z, ...(z.offset != null ? { offset: 1 - z.offset } : {}) })).reverse();
-  const l = [f.animate(go([{ left: r.l + 'px', top: r.t + 'px', width: r.r - r.l + 'px', height: r.b - r.t + 'px', borderRadius: (r.c ?? 22) + 'px' }, { left: b.left + 'px', top: '0px', width: b.width + 'px', height: vh() + 'px', borderRadius: '40px' }]), o), f.animate(go([{ backgroundColor: '#1c1c1e' }, { backgroundColor: '#1c1c1e00', offset: .45 }, { backgroundColor: '#1c1c1e00' }]), o), f.animate(go([{ borderColor: 'var(--ol)' }, { borderColor: 'var(--ol)', offset: .7 }, { borderColor: 'transparent' }]), o)];
-  if (k) l.push(k.animate(go([{ transform: 'scale(1)' }, { transform: `scale(${b.width / (r.r - r.l)})` }]), o), k.animate(go([{ opacity: 1 }, { opacity: 0, offset: .35 }, { opacity: 0 }]), o)); return [f, l];
+function morph(r, k, g, b, open, ms) { // g: copy of the page, b: where the page lies, r: the card
+  const W = b.width, H = vh(), rw = Math.max(20, r.r - r.l), rh = Math.max(20, r.b - r.t), k0 = rw / W, o = { duration: ms, easing: OPEN, fill: 'both' }, l = [];
+  Object.assign(g.style, { position: 'absolute', left: 0, zIndex: 0 }); const grey = node('grey'), page = node('page', g, grey, node('edge')), cut = node('cut', page, node('edge low')), win = node('win', cut, k); Object.assign(win.style, { left: b.left + 'px', width: W + 'px', height: H + 'px' }); win.inert = true; win.setAttribute('aria-hidden', 'true'); document.body.append(win);
+  const run = (e, f) => { const q = open ? f : f.map(z => ({ ...z, ...(z.offset != null ? { offset: 1 - z.offset } : {}) })).reverse(), x = e.animate(q, o); l.push(x); return x; }, up = [...Array(21)].map((_, i) => { const p = i / 20; return Math.max(0, H - mix(rh, H, p) / mix(k0, 1, p)); });
+  const main = run(win, [{ transform: `translate3d(${r.l - b.left}px,${r.t}px,0) scale(${k0})` }, { transform: 'translate3d(0,0,0) scale(1)' }]); run(cut, up.map(v => ({ transform: `translate3d(0,${-v}px,0)` }))); run(page, up.map(v => ({ transform: `translate3d(0,${v}px,0)` })));
+  run(grey, [{ opacity: 1 }, { opacity: 1, offset: .12 }, { opacity: 0, offset: .6 }, { opacity: 0 }]); for (const e of win.querySelectorAll('.edge')) run(e, [{ opacity: 1 }, { opacity: 1, offset: .6 }, { opacity: 0 }]); if (k0 < .5) run(cut, [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1 }]);
+  if (k) { k.style.transform = `scale(${1 / k0})`; run(k, [{ opacity: 1 }, { opacity: 1, offset: .08 }, { opacity: 0, offset: .4 }, { opacity: 0 }]); } else run(win, [{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: 1 }]);
+  return [main, win];
 }
-const footIn = () => { for (const e of $('foot').children) e.animate([{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1 }], { duration: 480 }); }, OPEN = 'cubic-bezier(.45,.05,.1,1)';
-function expand(r, change) {
-  settle(); if (calm.matches) return change(); r ||= lower(); const k = cardOf(r), g = ghost('under'), ft = $('foot').cloneNode(true); ft.removeAttribute('id'); ft.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); ft.inert = true; change(); footIn(); document.body.append(ft);
-  const a = $('app'), o = { duration: 560, easing: OPEN, fill: 'both' }; a.style.transformOrigin = '0 0'; const full = box(a), gr = grow(a, r), an = a.animate(gr, o), [f, fl] = frame(r, k, full, true, o), l = [an, ...fl, a.animate([{ backgroundColor: '#1c1c1e' }, { backgroundColor: '#1c1c1e', offset: .4 }, { backgroundColor: '#000' }], o), g.animate([{ opacity: 1 }, { opacity: .3 }], o)];
-  for (const c of [...a.children].slice(0, 25)) l.push(c.animate([{ opacity: 0 }, { opacity: 0, offset: .15 }, { opacity: 1, offset: .6 }, { opacity: 1 }], { duration: 560 })); for (const e of ft.children) e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' });
-  moving = () => { l.forEach(x => x.cancel()); a.style.transformOrigin = ''; g.remove(); ft.remove(); f.remove(); }; const m = moving; an.onfinish = () => { if (moving === m) settle(); };
+const veil = (open, ms) => { const v = node('veil'); document.body.append(v); v.animate(open ? [{ opacity: 0 }, { opacity: .7 }] : [{ opacity: .7 }, { opacity: 0 }], { duration: ms, easing: OPEN, fill: 'both' }); return v; };
+const footIn = ms => { for (const e of $('foot').children) e.animate([{ opacity: 0 }, { opacity: 0, offset: .55 }, { opacity: 1 }], { duration: ms }); };
+function play(main, gone) { moving = () => { main.cancel(); gone.forEach(e => e.remove()); }; const m = moving; main.onfinish = () => { if (moving === m) settle(); }; }
+function expand(r, change) { // the old screen stays in front as a copy, the new one waits ready behind it
+  settle(); if (calm.matches) return change(); r ||= lower(); const ms = 460, k = cardOf(r), old = ghost('front'), ft = plain($('foot').cloneNode(true)); ft.removeAttribute('id'); ft.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); ft.inert = true;
+  change(); footIn(ms); document.body.append(ft); for (const e of ft.children) e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }); const v = veil(true, ms), b = box($('app')), [main, win] = morph(r, k, ghost(''), b, true, ms); play(main, [old, v, win, ft]);
 }
 function collapse(r, change) {
-  settle(); if (calm.matches) return change(); r ||= lower(); const g = ghost('over'), fs = grow(g, r).reverse(), o = { duration: 480, easing: OPEN, fill: 'both' }; change(); footIn(); g.style.transformOrigin = '0 0';
-  const an = g.animate(fs, o), [f, fl] = frame(r, r.k, box($('app')), false, o), t = $('top'), els = [$('app'), ...(t.hidden ? [] : [t])], l = [...fl, ...els.map(e => e.animate([{ opacity: .3 }, { opacity: 1 }], o))]; if (!r.k) l.push(f.animate([{ opacity: 1 }, { opacity: 1, offset: .6 }, { opacity: 0 }], o), g.animate([{ opacity: 1 }, { opacity: 1, offset: .6 }, { opacity: 0 }], o));
-  moving = () => { l.forEach(x => x.cancel()); g.remove(); f.remove(); }; const m = moving; an.onfinish = () => { if (moving === m) settle(); };
+  settle(); if (calm.matches) return change(); r ||= lower(); const ms = 400, g = ghost(''); change(); footIn(ms); const v = veil(false, ms), [main, win] = morph(r, r.k, g, box($('app')), false, ms); play(main, [v, win]);
 }
 /* ===== the bubble under the chosen tab: it stretches like a drop, flows over through a thin neck and closes again ===== */
 const BUB = [['nav', 'nav.bar'], ['seg', '#app .seg'], ['hr', '#app .hr'], ['c0', '#app .chips', 0], ['c1', '#app .chips', 1], ['c2', '#app .chips', 2]], bub = {}; // bub: i = chosen button, a, b, p = on the way from a to b
@@ -178,16 +178,17 @@ function drop1(A, B, p) { // outline of the drop between two buttons
   const R = mix(a1, b1, out(p / .85)), L = mix(a0, b0, inn((p - .15) / .85)), hw = mix(H * .9, b1 - b0, sm((p - .2) / .8)), tw = mix(a1 - a0, H * .9, sm(p / .8)), hh = H * mix(.55, 1, sm((p - .15) / .75)), th = H * mix(1, .55, sm((p - .1) / .75)), hl = Math.max(L, R - hw), tr = Math.min(R, L + tw);
   const cap = (x, l, r, q) => { if (x <= l || x >= r) return 0; const e = Math.min(q, (r - l) / 2), d = Math.min(x - l, r - x); return d >= e ? q : q * Math.sqrt(1 - ((e - d) / e) ** 2); }, gap = hl - tr, neck = H * mix(1, .17, sm(gap / 26)), m0 = (L + tr) / 2, m1 = (hl + R) / 2;
   const half = x => { let v = Math.max(cap(x, L, tr, th), cap(x, hl, R, hh)); if (x > m0 && x < m1) { const g0 = tr - th * .6, g1 = hl + hh * .6, e = mix(th, hh, sm((x - m0) / (m1 - m0))), u = g1 <= g0 ? 1 : c1(Math.abs((x - (g0 + g1) / 2) / ((g1 - g0) / 2))); v = Math.max(v, mix(Math.min(neck, e), e, u ** 3)); } return v; };
-  const N = 60, up = [], dn = []; for (let i = 0; i <= N; i++) { const x = mix(L, R, (1 - Math.cos(Math.PI * i / N)) / 2), v = half(x); up.push(`${X(x).toFixed(1)} ${(cy - v).toFixed(1)}`); dn.push(`${X(x).toFixed(1)} ${(cy + v).toFixed(1)}`); } return 'M' + up.concat(dn.reverse()).join('L') + 'Z';
+  const N = 60, up = [], dn = []; for (let i = 0; i <= N; i++) { const x = mix(L, R, (1 - Math.cos(Math.PI * i / N)) / 2), v = half(x); up.push([X(x), cy - v]); dn.push([X(x), cy + v]); } const P = up.concat(dn.reverse()), M = i => { const a = P[i % P.length], b = P[(i + 1) % P.length]; return `${((a[0] + b[0]) / 2).toFixed(2)} ${((a[1] + b[1]) / 2).toFixed(2)}`; }; return 'M' + M(P.length - 1) + P.map((q, i) => `Q${q[0].toFixed(2)} ${q[1].toFixed(2)} ${M(i)}`).join('') + 'Z';
 }
+const ink = (v, p) => { const c = v.getContext('2d'), P = new Path2D(p); c.setTransform(v._d, 0, 0, v._d, 0, 0); c.clearRect(0, 0, v.width, v.height); c.fillStyle = v._c; c.fill(P); if (v._s) { c.lineWidth = .8; c.strokeStyle = v._s; c.stroke(P); } };
 function bubDraw(k) {
-  const el = bubEl(k), q = bub[k]; if (!el || !q) return; const l = [...el.children].filter(e => e.tagName === 'BUTTON'), pad = k === 'nav' ? [2, 3] : [0, 0], R = i => { const e = l[i]; return e && { x: e.offsetLeft + pad[0], y: e.offsetTop + pad[1], w: e.offsetWidth - 2 * pad[0], h: e.offsetHeight - 2 * pad[1] }; }, A = R(q.a ?? q.i), B = R(q.b ?? q.i); if (!A || !B) return;
-  let v = el.querySelector(':scope > .bub'); if (!v) { v = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); v.setAttribute('class', 'bub'); v.setAttribute('aria-hidden', 'true'); v.append(document.createElementNS('http://www.w3.org/2000/svg', 'path')); el.prepend(v); el.classList.add('gy'); }
-  v.firstChild.setAttribute('d', drop1(A, B, q.a == null ? 0 : q.p));
+  const el = bubEl(k), q = bub[k]; if (!el || !q) return; if (q.a != null && q.m && q.m.el === el && q.m.a === q.a && q.m.b === q.b && q.m.v.isConnected) return ink(q.m.v, drop1(q.m.A, q.m.B, q.p)); const l = [...el.children].filter(e => e.tagName === 'BUTTON'), pad = k === 'nav' ? [2, 3] : [0, 0], R = i => { const e = l[i]; return e && { x: e.offsetLeft + pad[0], y: e.offsetTop + pad[1], w: e.offsetWidth - 2 * pad[0], h: e.offsetHeight - 2 * pad[1] }; }, A = R(q.a ?? q.i), B = R(q.b ?? q.i); if (!A || !B) return;
+  let v = el.querySelector(':scope > .bub'); if (!v) { v = document.createElement('canvas'); v.className = 'bub'; v.setAttribute('aria-hidden', 'true'); el.prepend(v); el.classList.add('gy'); }
+  q.m = q.a == null ? null : { el, v, A, B, a: q.a, b: q.b }; const cs = getComputedStyle(v), d = Math.min(3, devicePixelRatio || 1) * Z, w = el.clientWidth, t = el.clientHeight; v._d = d; v._c = cs.color; v._s = k === 'nav' ? cs.borderTopColor : ''; if (v.width !== Math.round(w * d) || v.height !== Math.round(t * d)) { v.width = Math.round(w * d); v.height = Math.round(t * d); } ink(v, drop1(A, B, q.a == null ? 0 : q.p));
 }
 function bubRun(k, a, b, p, end) { // flows from where it is to one of the two ends
-  const q = bub[k] ??= {}; cancelAnimationFrame(q.f); Object.assign(q, { a, b, p, i: end ? b : a }); const stop = () => { delete q.a; delete q.b; q.p = 0; bubDraw(k); }; if (calm.matches || p === end) return stop(); const t0 = performance.now(), ms = Math.max(160, 520 * Math.abs(end - p));
-  const go = t => { const u = Math.min(1, Math.max(0, (t - t0) / ms)); q.p = mix(p, end, p === 0 || p === 1 ? (u < .5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2) : 1 - (1 - u) ** 2); if (u === 1) return stop(); bubDraw(k); q.f = requestAnimationFrame(go); }; bubDraw(k); q.f = requestAnimationFrame(go);
+  const q = bub[k] ??= {}; cancelAnimationFrame(q.f); Object.assign(q, { a, b, p, i: end ? b : a }); const stop = () => { delete q.a; delete q.b; q.p = 0; bubDraw(k); }; if (calm.matches || p === end) return stop(); const ms = Math.max(140, 400 * Math.abs(end - p)), free = p > 0 && p < 1; let t0 = 0, u = 0;
+  const go = t => { u = Math.min(1, u + (t0 ? Math.min(34, t - t0) : 0) / ms); t0 = t; q.p = mix(p, end, free ? 1 - (1 - u) ** 2 : u * u * (3 - 2 * u)); if (u === 1) return stop(); bubDraw(k); q.f = requestAnimationFrame(go); }; bubDraw(k); q.f = requestAnimationFrame(go);
 }
 const bubTo = (k, i) => { const q = bub[k]; if (!q || q.i === i || i < 0) return; const el = bubEl(k), l = el && [...el.children].filter(e => e.tagName === 'BUTTON'); if (!l || !l[q.i] || !l[i] || Math.abs(l[q.i].offsetTop - l[i].offsetTop) > 4) { cancelAnimationFrame(q.f); bub[k] = { i }; return bubDraw(k); } bubRun(k, q.i, i, 0, 1); };
 function bubbles() { // after every drawing of the screen
@@ -226,6 +227,7 @@ const sw = '<span class="sw"><i></i></span>';
 const starI = on => `<svg width="24" height="24" style="flex:none" viewBox="0 0 24 24" fill="${on ? '#ffd23f' : 'none'}" stroke="${on ? '#ffd23f' : '#8a8a92'}" stroke-width="1.800" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.500l2.900 6.100 6.700.900-4.900 4.600 1.200 6.600L12 17.500l-5.900 3.200 1.200-6.600L2.400 9.500l6.700-.900z"/></svg>`;
 const TABS = ['home', 'his', 'sum', 'lib'], NAV = [['home', 'Home', '<path d="M4 11l8-7 8 7v9H4z"/>'], ['his', 'History', '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'], 0, ['sum', 'Summary', '<circle cx="12" cy="4.500" r="2.500"/><path d="M5 9h14M9 9v12M15 9v12M9 15h6"/>'], ['lib', 'Library', '<path d="M5 4v16M10 4v16M14 5l5 15"/>']];
 /* the header of the main windows stays in place while they change under it */
+const plain = e => { e.querySelectorAll('.bub').forEach(x => x.remove()); e.querySelectorAll('.gy').forEach(x => x.classList.remove('gy')); return e; };
 const swap = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } };
 function topDraw(v) {
   const [a, h, r] = $('top').children; swap(a, avatar()); swap(h, v === 'home' ? day(Date.now(), { weekday: 'long' }) + ', ' + day(Date.now()) : NAV.find(n => n && n[0] === v)[1]);
@@ -913,7 +915,7 @@ function peek(v) { // the neighbouring window, drawn beside the current one
 }
 const step = () => $('app').offsetWidth + 16, shift = (el, x) => { el.style.transform = `translate3d(${x}px,0,0)`; }; /* finger distance is turned into page pixels below */
 function glide(g, x, dir, v) { // finish the move: to window v, or back when v is empty
-  const a = $('app'), w = step(), end = v ? -dir * w : 0, ms = calm.matches ? 1 : Math.max(160, Math.min(320, Math.abs(end - x) * .9)), o = { duration: ms, easing: EASE, fill: 'forwards' };
+  const a = $('app'), w = step(), end = v ? -dir * w : 0, ms = calm.matches ? 1 : Math.max(200, Math.min(430, Math.abs(end - x) * 1.1)), o = { duration: ms, easing: EASE, fill: 'forwards' };
   if (v) topDraw(v);
   if (bub.nav && (!g || !v) && bub.nav.a != null) bubRun('nav', bub.nav.a, bub.nav.b, bub.nav.p, 0); else if (v) { const i = NAV.findIndex(n => n && n[0] === v), q = bub.nav; if (q?.a != null && q.b === i && q.i !== i) bubRun('nav', q.a, q.b, q.p, 1); else bubTo('nav', i); }
   if (v) document.querySelectorAll('nav [data-v]').forEach(n => n.dataset.v === v ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'));
@@ -1120,7 +1122,7 @@ let wh = 0; document.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.
 
 /* ===== backup and restore, phone version ===== */
 const backupInfo = () => { const t = ls.get('backup', 0); return t ? 'Last: ' + when(t) : 'Not saved yet'; };
-const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-25-648cd7</span></span>${I.chev}</button></div>`;
+const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-25-2e4a9e</span></span>${I.chev}</button></div>`;
 /* the app restarts itself for a new version, never while something is being typed or edited */
 if (navigator.standalone === true) document.documentElement.classList.add('ios');
 const calmNow = () => ['home', 'his', 'sum', 'lib', 'set', 'det'].includes(cur().v) && !$('dlg').open && !$('drw').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && !drag && !moving;
