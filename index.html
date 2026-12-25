@@ -56,7 +56,7 @@ label.f{display:block;font-weight:600}label.f input{margin-top:8px;font-weight:4
 .ex{scroll-margin:calc(12px + env(safe-area-inset-top)) 0 110px}.okd{width:28px;height:28px;line-height:28px;border-radius:14px;background:#9be22d;color:#0a0a0b;font-weight:700;text-align:center;flex:none;align-self:center}.ex .exh .dim{display:block}
 .bar{position:fixed;left:max(12px,calc(50% - 240px/var(--z) + 12px));right:max(12px,calc(50% - 240px/var(--z) + 12px));bottom:calc(14px + env(safe-area-inset-bottom));height:70px;border:1px solid #3a3a3f;border-radius:35px;background:#232326;z-index:5}
 #rest{display:flex;align-items:center;gap:6px;padding:0 12px 0 24px}#rest .g{flex:1}#rest .g b{display:block;font-size:25px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}#rest button{height:44px;border-radius:22px;padding:0 13px;background:#37373c;font-size:15px}#rest .pill{background:#fff;padding:0 16px}
-nav.bar{display:grid;grid-template-columns:1fr 1fr 72px 1fr 1fr;align-items:center;font-size:12px;font-weight:500}nav button{display:grid;justify-items:center;gap:4px;color:#b4b4bb;height:60px;align-content:center}nav [aria-current]{color:#fff}nav svg{width:23px;height:23px}
+nav.bar{display:grid;grid-template-columns:2fr 72px 1fr 1fr;align-items:center;font-size:12px;font-weight:500}nav button{display:grid;justify-items:center;gap:4px;color:#b4b4bb;height:60px;align-content:center}nav [aria-current]{color:#fff}nav svg{width:23px;height:23px}
 nav .plus{width:64px;height:64px;margin:-26px auto 0;border-radius:32px;background:#fff;color:#0a0a0b;place-items:center;box-shadow:0 0 0 6px var(--bg)}nav .plus svg{width:30px;height:30px}
 /* summary */
 .body{display:grid;grid-template-columns:132px 1fr 1fr;gap:2px 5px;padding:16px 8px 16px 12px}.body h2{font-size:15px;text-align:center;margin-bottom:8px}.body div:first-child h2{text-align:left}.body svg{display:block;width:100%}.body .l{display:flex;align-items:center;gap:6px;font-size:13px;line-height:17px;margin-bottom:9px}.body .l span{flex:1}.body .l .dot{width:9px;height:9px;flex:none}.body .l b{white-space:nowrap}.body .l small{font-size:12px;font-weight:400;color:var(--dim)}.body .l .ok{color:#9be22d}.body .l .hi{color:#ffb340}
@@ -89,8 +89,8 @@ dialog{border:1px solid #3a3a3f;border-radius:28px;background:#232326;color:#fff
 label.sec{position:relative;cursor:pointer;min-height:44px;display:inline-grid}label.sec input{position:absolute;inset:0;opacity:0;height:100%;padding:0;cursor:pointer}
 /* header that stays on the four main windows, and the menu that slides over them */
 .hd.top{position:fixed;top:0;left:max(0px,calc(50% - 240px/var(--z)));right:max(0px,calc(50% - 240px/var(--z)));z-index:3;background:var(--bg);padding:calc(16px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
-#drw{margin:0;inset:0 auto 0 max(0px,calc(50% - 240px/var(--z)));width:min(66%,300px);height:100%;max-height:none;border-width:0 1px 0 0;border-radius:0 28px 28px 0;padding:calc(16px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow-y:auto;overscroll-behavior:contain}
-#drw[open]{display:flex;flex-direction:column;gap:12px;animation:drawer .3s cubic-bezier(.32,.72,0,1)}#drw>*{flex:none}#drw .chev{display:none}#drw .row{padding-inline:14px}#drw .ic{background:#37373c;align-self:flex-start}
+#drw{margin:0;inset:0 auto 0 max(0px,calc(50% - 240px/var(--z)));width:min(84%,340px);background:#0a0a0b;outline:0;height:100%;max-height:none;border-width:0 1px 0 0;border-radius:0 28px 28px 0;padding:calc(16px + env(safe-area-inset-top)) 12px calc(24px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow-y:auto;overscroll-behavior:contain}
+#drw[open]{display:flex;flex-direction:column;gap:12px;animation:drawer .3s cubic-bezier(.32,.72,0,1)}#drw>*{flex:none}#drw h2{font-size:19px;padding:6px 6px 0}#drw .chev{margin-left:auto}#drw .row{padding-inline:14px}#drw .ic{background:#37373c;align-self:flex-start}
 #drw::backdrop{transition:opacity .2s}#drw[open]::backdrop{animation:fade .25s}#drw[data-c]::backdrop{opacity:0}@keyframes drawer{from{transform:translateX(-100%)}}@keyframes fade{from{opacity:0}}
 #note{font-size:14px;color:#ffd23f}#note:empty,.ghost>p:empty{display:none}
 .sty .chev{transform:rotate(90deg);transition:transform .2s}.sty [aria-expanded=true] .chev{transform:rotate(-90deg)}.sty .in{padding-left:28px;background:#1f1f22}.sty .in2{padding-left:44px;min-height:52px;background:#232327}.tk{width:22px;height:22px;flex:none}
@@ -137,7 +137,7 @@ nav .plus{position:relative}.live{position:absolute;bottom:calc(100% + 10px);lef
 claude-share:not([hidden]){display:block}
 /* month switch */
 /* not much room: small phone or enlarged screen */
-.bigz .top h1{font-size:17px;letter-spacing:-.4px;white-space:nowrap}.bigz nav.bar{font-size:10.5px;grid-template-columns:1fr 1fr 66px 1fr 1fr}.bigz #rest button{padding-inline:9px;font-size:14px}.bigz .rp{width:62px}.bigz .sl>div{padding-left:0;grid-template-columns:64px 1fr auto;font-size:15px}.bigz .sl .kg{white-space:nowrap}.bigz .sl .ef2{font-size:12px}.bigz .seg button{font-size:14px;padding-inline:2px}
+.bigz .top h1{font-size:17px;letter-spacing:-.4px;white-space:nowrap}.bigz nav.bar{font-size:10.5px;grid-template-columns:2fr 66px 1fr 1fr}.bigz #rest button{padding-inline:9px;font-size:14px}.bigz .rp{width:62px}.bigz .sl>div{padding-left:0;grid-template-columns:64px 1fr auto;font-size:15px}.bigz .sl .kg{white-space:nowrap}.bigz .sl .ef2{font-size:12px}.bigz .seg button{font-size:14px;padding-inline:2px}
 /* set done beside exercise done, small running rest outside the workout */
 #rm{position:fixed;z-index:6;right:max(12px,calc(50% - 240px/var(--z) + 12px));bottom:calc(20px + env(safe-area-inset-bottom));height:44px;padding:0 16px;border-radius:22px;background:var(--ac);color:var(--on);font-weight:500;box-shadow:0 4px 16px #000a}#rm b{font-variant-numeric:tabular-nums}#rm.nv{bottom:calc(94px + env(safe-area-inset-bottom))}#rm.ch{bottom:calc(88px + env(safe-area-inset-bottom))}
 #rest [data-a=rset]{min-width:44px;font-size:20px}
@@ -156,7 +156,7 @@ claude-share:not([hidden]){display:block}
 <div id="foot"></div>
 <div id="toast" role="status" hidden></div>
 <dialog id="dlg"></dialog>
-<dialog id="drw" aria-label="Menu"></dialog>
+<dialog id="drw" tabindex="-1" aria-label="Menu"></dialog>
 <script src="data.js"></script>
 <script src="local.js"></script>
 </body></html>
