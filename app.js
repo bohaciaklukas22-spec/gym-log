@@ -15,7 +15,7 @@ const P = (a, b) => `aria-pressed="${!!(a === b)}"`;
 const uid = c => c + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
 /* ===== muscles and exercises ===== */
-const C = { Chest: '#ff8a3d', Back: '#4d9dff', Traps: '#97a6ff', Shoulders: '#ffd23f', Biceps: '#b07cff', Triceps: '#ff6fae', Forearms: '#d3a878', Legs: '#5fd35f', Abs: '#ff5a52' };
+const C = { Chest: '#ff9f0a', Back: '#409cff', Traps: '#7d7aff', Shoulders: '#ffd60a', Biceps: '#da8fff', Triceps: '#ff6482', Forearms: '#b59469', Legs: '#30d158', Abs: '#70d7ff' };
 const LEGS = ['Quads', 'Hamstrings', 'Glutes', 'Calves'];
 const PARTS = { Chest: ['Upper', 'Mid', 'Lower'], Back: ['Lats', 'Upper back', 'Lower back'], Shoulders: ['Front', 'Side', 'Rear'], Legs: LEGS, Abs: ['Upper', 'Lower', 'Obliques'], Biceps: ['Whole', 'Long head', 'Short head', 'Brachialis'], Triceps: ['Whole', 'Long head', 'Outer head'], Forearms: ['Inner', 'Outer'] };
 const one = m => (PARTS[m] || ['']).map(p => ({ m, p, l: p || m }));
@@ -99,7 +99,7 @@ const tpls = () => { // ready ones first, in their own order
   const o = { ...TPL, ...D.t }; return Object.keys(o).filter(i => !o[i].del).map(i => ({ id: i, ...o[i] })); };
 const cfg = () => ({ rest: 120, auto: true, eff: true, col: ls.get('col', 'red'), glow: ls.get('glow', false), ...D.s.main });
 /* app color: button, text on it, outline, light accent for text, tint of the current set */
-const COLS = { red: ['Red', '#d3222a', '#fff', '#b3262b', '#ff6b66', '#3a1c1e'], orange: ['Orange', '#ff7a1a', '#0a0a0b', '#b85a17', '#ff9a4d', '#3a2413'], blue: ['Blue', '#2f7bff', '#0a0a0b', '#2a5fbd', '#7fb0ff', '#16263f'], lime: ['Lime', '#a6e22e', '#0a0a0b', '#6d9420', '#b9ee4b', '#26310f'], purple: ['Purple', '#9b6bff', '#0a0a0b', '#6a4bb5', '#bda0ff', '#271d40'], white: ['No color', '#fff', '#0a0a0b', '#2c2c30', '#fff', '#2a2a2e'] };
+const COLS = { red: ['Red', '#d3222a', '#fff', '#d3222a', '#ff6b66', '#3a1c1e'], orange: ['Orange', '#ff7a1a', '#0a0a0b', '#ff7a1a', '#ff9a4d', '#3a2413'], blue: ['Blue', '#2f7bff', '#0a0a0b', '#2f7bff', '#7fb0ff', '#16263f'], lime: ['Lime', '#a6e22e', '#0a0a0b', '#a6e22e', '#b9ee4b', '#26310f'], purple: ['Purple', '#9b6bff', '#0a0a0b', '#9b6bff', '#bda0ff', '#271d40'], white: ['No color', '#fff', '#0a0a0b', '#2c2c30', '#fff', '#2a2a2e'] };
 const swatch = k => `<i class="dot" style="width:20px;height:20px;border-radius:10px;background:${(COLS[k] || COLS.red)[1]}"></i>`;
 function theme() {
   const s = cfg(), c = COLS[s.col] || COLS.red, e = document.documentElement; ['--ac', '--on', '--ol', '--al', '--tint'].forEach((k, i) => e.style.setProperty(k, c[i + 1])); e.classList.toggle('glow', !!s.glow); ls.set('col', s.col); ls.set('glow', !!s.glow);
@@ -143,18 +143,26 @@ function ghost(cls) {
   if (!$('top').hidden) { const h = $('top').cloneNode(true); h.removeAttribute('id'); Object.assign(h.style, { position: 'absolute', top: -b.top + 'px', left: 0, right: 0 }); g.append(h); }
   document.body.append(g); return g;
 }
-const clip = (el, r) => { const b = box(el); r ??= { t: 0, l: b.left, r: b.right, b: vh(), c: 0 }; return `inset(${Math.max(0, r.t - b.top)}px ${Math.max(0, b.right - r.r)}px ${Math.max(0, b.bottom - r.b)}px ${Math.max(0, r.l - b.left)}px round ${r.c ?? 22}px)`; };
 const lower = () => ({ t: vh() * .55, l: vw() * .2, r: vw() * .8, b: vh() * .75 });
+/* the visible screen shrunk into the tapped place: scaled to its width and cut to its height */
+function tucked(el, r) { const b = box(el), y = Math.max(0, -b.top), k = Math.max(.12, Math.min(1, (r.r - r.l) / b.width)), z = Math.max(0, b.height - y - (r.b - r.t) / k); return { transform: `translate(${r.l - b.left}px, ${r.t - b.top - y * k}px) scale(${k})`, clipPath: `inset(${y}px 0px ${z}px 0px round ${(r.c ?? 22) / k}px)` }; }
+function spread(el) { const b = box(el), y = Math.max(0, -b.top); return { transform: 'translate(0px, 0px) scale(1)', clipPath: `inset(${y}px 0px ${Math.max(0, b.height - y - vh())}px 0px round 44px)` }; }
+/* what lies behind steps back a little and gets darker */
+const behind = (l, out, o) => l.map(e => { const b = box(e); e.style.transformOrigin = `50% ${vh() / 2 - b.top}px`; const f = [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.93)', opacity: .35 }]; return e.animate(out ? f : f.reverse(), o); });
+const footIn = () => { for (const e of $('foot').children) e.animate([{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }], { duration: 420 }); };
 function expand(r, change) {
-  settle(); if (calm.matches) return change(); const g = ghost('under'); change(); const a = $('app'), an = a.animate([{ clipPath: clip(a, r || lower()), backgroundColor: '#3a3a40' }, { clipPath: clip(a), backgroundColor: '#0a0a0b' }], { duration: 440, easing: EASE });
-  for (const c of [...a.children].slice(0, 25)) c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }); g.animate([{ opacity: 1 }, { opacity: .3 }], { duration: 440, fill: 'forwards' });
-  moving = () => { an.cancel(); g.remove(); }; const m = moving; an.onfinish = () => { if (moving === m) settle(); };
+  settle(); if (calm.matches) return change(); const g = ghost('under'), ft = $('foot').cloneNode(true); ft.removeAttribute('id'); ft.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); ft.inert = true; change(); footIn(); document.body.append(ft);
+  const a = $('app'), o = { duration: 520, easing: EASE, fill: 'both' }; a.style.transformOrigin = '0 0'; const an = a.animate([tucked(a, r || lower()), spread(a)], o), l = [an, a.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 90, easing: 'linear' }), a.animate([{ backgroundColor: '#3a3a3c' }, { backgroundColor: '#1c1c1e', offset: .5 }, { backgroundColor: '#000' }], { duration: 520 }), ...behind([g], true, o)];
+  for (const e of ft.children) e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
+  moving = () => { l.forEach(x => x.cancel()); a.style.transformOrigin = ''; g.remove(); ft.remove(); }; const m = moving; an.onfinish = () => { if (moving === m) settle(); };
 }
 function collapse(r, change) {
-  settle(); if (calm.matches) return change(); const g = ghost('over'), full = clip(g); change();
-  const an = g.animate([{ clipPath: full, opacity: 1, backgroundColor: '#0a0a0b' }, { opacity: 1, offset: .7 }, { clipPath: clip(g, r || lower()), opacity: 0, backgroundColor: '#3a3a40' }], { duration: 380, easing: EASE, fill: 'forwards' });
-  moving = () => g.remove(); const m = moving; an.onfinish = () => { if (moving === m) settle(); };
+  settle(); if (calm.matches) return change(); const g = ghost('over'), full = spread(g), end = tucked(g, r || lower()); change(); footIn(); g.style.transformOrigin = '0 0';
+  const o = { duration: 440, easing: EASE, fill: 'both' }, t = $('top'), els = [$('app'), ...(t.hidden ? [] : [t])], an = g.animate([full, end], o), l = behind(els, false, o); g.animate([{ opacity: 1 }, { opacity: 1, offset: .65 }, { opacity: 0 }], { duration: 440, fill: 'both' });
+  moving = () => { l.forEach(x => x.cancel()); els.forEach(e => { e.style.transformOrigin = ''; }); g.remove(); }; const m = moving; an.onfinish = () => { if (moving === m) settle(); };
 }
+/* tabs and months slide in from the side they lie on */
+const slideIn = (sel, dir) => { if (!calm.matches) document.querySelectorAll(sel).forEach(e => e.animate([{ transform: `translateX(${dir * 100}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: EASE })); };
 /* cards that open in place change their height smoothly */
 function unfold(sel) {
   const old = [...document.querySelectorAll('#app ' + sel)].map(e => e.offsetHeight); render(); if (calm.matches) return;
@@ -172,7 +180,7 @@ const svg = (p, x = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="current
 const I = { back: svg('<path d="M15 5l-7 7 7 7"/>'), x: svg('<path d="M6 6l12 12M18 6L6 18"/>'), more: svg('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.500"/>'), chev: svg('<path d="M9 5l7 7-7 7"/>', 'class="chev"'), set: svg('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>') };
 const hb = (t, r = '') => `<div class="hd b"><button class="ic" data-a="back" aria-label="Back">${I.back}</button><h1>${esc(t)}</h1>${r}</div>`;
 const dot = m => `<i class="dot" style="background:${C[m] || '#fff'}"></i>`, dots = a => `<span class="dots">${a.map(dot).join('')}</span>`, dots2 = a => `<span class="dots${a.length > 1 ? ' d2' : ''}">${a.map(dot).join('')}</span>`;
-const avatar = (x = '') => { const a = cfg().av; if (a) return `<span class="av ${x}"><img src="${LOCAL.pic(a)}" alt=""></span>`; const g = FIG.F.slice(0, 5).map(([m, d]) => `<path d="${d}" fill="${SKIN[m] || '#ec3a35'}"/>`).join(''); return `<span class="av ${x}"><svg viewBox="92 0 116 116" stroke="#37373c" stroke-width="1.500" aria-hidden="true"><g>${g}</g><g transform="translate(300 0) scale(-1 1)">${g}</g></svg></span>`; };
+const avatar = (x = '') => { const a = cfg().av; if (a) return `<span class="av ${x}"><img src="${LOCAL.pic(a)}" alt=""></span>`; const g = FIG.F.slice(0, 5).map(([m, d]) => `<path d="${d}" fill="${{ base: '#d9d9de', hair: '#5a5a62' }[m] || '#ec3a35'}"/>`).join(''); return `<span class="av ${x}"><svg viewBox="92 0 116 116" stroke="#37373c" stroke-width="1.500" aria-hidden="true"><g>${g}</g><g transform="translate(300 0) scale(-1 1)">${g}</g></svg></span>`; };
 const sw = '<span class="sw"><i></i></span>';
 const starI = on => `<svg width="24" height="24" style="flex:none" viewBox="0 0 24 24" fill="${on ? '#ffd23f' : 'none'}" stroke="${on ? '#ffd23f' : '#8a8a92'}" stroke-width="1.800" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.500l2.900 6.100 6.700.900-4.900 4.600 1.200 6.600L12 17.500l-5.900 3.200 1.200-6.600L2.400 9.500l6.700-.900z"/></svg>`;
 const TABS = ['home', 'his', 'sum', 'lib'], NAV = [['home', 'Home', '<path d="M4 11l8-7 8 7v9H4z"/>'], ['his', 'History', '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'], 0, ['sum', 'Summary', '<circle cx="12" cy="4.500" r="2.500"/><path d="M5 9h14M9 9v12M15 9v12M9 15h6"/>'], ['lib', 'Library', '<path d="M5 4v16M10 4v16M14 5l5 15"/>']];
@@ -420,7 +428,7 @@ function libHTML() { // muscles with pictures; typing in search lists exercises 
   return all.filter(e => e.n.toLowerCase().includes(q)).map(exRow).join('') || '<p style="padding:20px 16px">No exercise found here. Add it with New.</p>';
 }
 /* ===== summary ===== */
-const RED = ['#f4f4f6', '#ffc9c6', '#ff9b95', '#fb6a63', '#ec3a35', '#c91a1e', '#960f16'], SKIN = { base: '#d9d9de', hair: '#5a5a62', trunk: '#48484f' };
+const RED = ['#55555a', '#63393c', '#78292d', '#95262b', '#b5242a', '#d8252c', '#ff3038'], SKIN = { base: '#7c7c82', hair: '#3a3a3e', trunk: '#36363a' };
 /* body figure for choosing muscles: dark red is primary, light red secondary */
 function pickFig(s, t, e) {
   const seen = new Set, half = main => FIG[s].map(([m, d]) => {
@@ -688,7 +696,7 @@ const running = () => { if (!active()) return false; S = [{ v: 'home' }, { v: 'l
 const A = {
   back, opt(v, d) { $('dlg').close(); opts[d.x]?.[1](); }, undo() { const u = undo; $('toast').hidden = true; undo = null; u?.(); },
   menu() { const d = $('drw'); if (d.open) return; settle(); d.innerHTML = V.menu(); d.showModal(); d.focus(); d.scrollTop = 0; }, mx() {},
-  tab(v) { slideTo(v); }, go(v, d) { go(v, { m: d.m, p: d.p, g: d.g, id: d.id }); }, sett(v) { delete F.mo; cur().t = v; render(); },
+  tab(v) { slideTo(v); }, go(v, d) { go(v, { m: d.m, p: d.p, g: d.g, id: d.id }); }, sett(v) { const o = ['w', 'y', 'b', 'r'], d = o.indexOf(v) - o.indexOf(cur().t || 'w'); delete F.mo; cur().t = v; render(); if (d) slideIn('#app > :not(.seg)', Math.sign(d)); },
   plus() { active() ? go('log') : go('new'); }, day(v) { const l = past().filter(([, w]) => iso(w.start) === v); l.length === 1 ? go('det', { id: l[0][0] }) : go('his', { d: v }); }, det(v) { go('det', { id: v }); },
   jump(v, d) { expand(from, () => { S = [{ v, ...(d.t ? { t: d.t } : {}) }]; render(); scrollTo(0, 0); }); }, more() { cur().more = true; render(); },
   avdel() { if (!can('s')) return; const s = cfg(), o = s.av; delete s.av; put('s', 'main', s); render(); assets?.delete(o).catch(() => {}); },
@@ -700,7 +708,7 @@ const A = {
     const w = D.w[id], e = fill(v); let at = w.ex.length; if (n?.rep != null) { at = n.rep; w.ex[at] = e; } else { if (w.on) { at = w.ex.findIndex(q => !q.f && !q.s.some(z => z.d)); if (at < 0) at = w.ex.length; } w.ex.splice(at, 0, e); fillSlot(w, v); } put('w', id, w);
     const i = S.findLastIndex(s => s.v === 'log'); expand(from, () => { S = i < 0 ? [{ v: 'home' }, { v: 'log' }] : S.slice(0, i + 1); cur().op = at; render(); scrollTo(0, 0); toNow(); });
   },
-  hmon(v) { F.hm = Math.max(0, (F.hm || 0) + +v); delete F.hl; render(); }, hmore() { F.hl = (F.hl || 10) + 20; render(); }, ym(v) { delete F.mo; F.ym = F.ym === v ? '' : v; render(); scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); },
+  hmon(v) { F.hm = Math.max(0, (F.hm || 0) + +v); delete F.hl; render(); slideIn('#app .mo', +v > 0 ? -1 : 1); }, hmore() { F.hl = (F.hl || 10) + 20; render(); }, ym(v) { delete F.mo; F.ym = F.ym === v ? '' : v; render(); scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); },
   zoom(v) { setZoom(+v ? Z + +v : 1); ls.set('zoom', Z); render(); },
   slotp(v, d) { const q = D.w[wid()].slots[d.x], m = sm(q), p = sp(q); go(stepOf(m, p), { m, ...(p ? { p } : {}) }); },
   slotx(v, d) { const id = wid(), w = D.w[id], q = w.slots.splice(d.x, 1)[0]; if (!w.slots.length) delete w.slots; put('w', id, w); render(); toast(slotL(q) + ' removed.', () => { const z = D.w[id]; if (z?.on) { (z.slots ??= []).splice(d.x, 0, q); put('w', id, z); render(); } }); },
@@ -1070,7 +1078,7 @@ let wh = 0; document.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.
 
 /* ===== backup and restore, phone version ===== */
 const backupInfo = () => { const t = ls.get('backup', 0); return t ? 'Last: ' + when(t) : 'Not saved yet'; };
-const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-25-2e8efb</span></span>${I.chev}</button></div>`;
+const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-25-f133f7</span></span>${I.chev}</button></div>`;
 /* the app restarts itself for a new version, never while something is being typed or edited */
 if (navigator.standalone === true) document.documentElement.classList.add('ios');
 const calmNow = () => ['home', 'his', 'sum', 'lib', 'set', 'det'].includes(cur().v) && !$('dlg').open && !$('drw').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && !drag && !moving;
