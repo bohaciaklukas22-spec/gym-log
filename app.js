@@ -146,29 +146,33 @@ function ghost(cls) {
 const lower = () => ({ t: vh() * .55, l: vw() * .2, r: vw() * .8, b: vh() * .75 });
 /* the tapped card itself grows into the new screen. Only moving, scaling and fading is animated, so the phone never has to redraw while it runs:
    win moves and scales, inside it cut slides up and page slides back down by the same distance, which cuts the page to the height of the card */
-const mix = (a, b, p) => a + (b - a) * p, OPEN = 'cubic-bezier(.36,.08,.08,1)', node = (c, ...l) => { const d = document.createElement('div'); d.className = c; d.append(...l.filter(Boolean)); return d; };
+const mix = (a, b, p) => a + (b - a) * p, SOFT = 'cubic-bezier(.22,.8,.2,1)', NN = 36, spring = t => (1 - (1 + 8.5 * t) * Math.exp(-8.5 * t)) / (1 - 9.5 * Math.exp(-8.5)), PS = [...Array(NN + 1)].map((_, i) => spring(i / NN)), node = (c, ...l) => { const d = document.createElement('div'); d.className = c; d.append(...l.filter(Boolean)); return d; };
 function cardOf(r) { // a copy of the tapped card, inside a copy of its parent so it keeps its look
   const e = r?.n; if (!e?.parentNode?.cloneNode || !e.isConnected) return r?.k || null; const w = e.parentNode.cloneNode(false), c = e.cloneNode(true); for (const x of [w, c, ...c.querySelectorAll('[id]')]) x.removeAttribute('id');
   w.style.cssText = `all:unset;position:absolute;left:0;top:0;display:block;transform-origin:0 0;will-change:opacity;width:${r.r - r.l}px;height:${r.b - r.t}px`; Object.assign(c.style, { margin: 0, width: '100%', height: '100%', boxSizing: 'border-box' }); w.append(c); delete r.n; return r.k = w;
 }
 function morph(r, k, g, b, open, ms) { // g: copy of the page, b: where the page lies, r: the card
-  const W = b.width, H = vh(), rw = Math.max(20, r.r - r.l), rh = Math.max(20, r.b - r.t), k0 = rw / W, o = { duration: ms, easing: OPEN, fill: 'both' }, l = [];
+  const W = b.width, H = vh(), rw = Math.max(20, r.r - r.l), rh = Math.max(20, r.b - r.t), k0 = rw / W, o = { duration: ms, easing: 'linear', fill: 'both' }, l = [];
   Object.assign(g.style, { position: 'absolute', left: 0, zIndex: 0 }); const grey = node('grey'), page = node('page', g, grey, node('edge')), cut = node('cut', page, node('edge low')), win = node('win', cut, k); Object.assign(win.style, { left: b.left + 'px', width: W + 'px', height: H + 'px' }); win.inert = true; win.setAttribute('aria-hidden', 'true'); document.body.append(win);
-  const run = (e, f) => { const q = open ? f : f.map(z => ({ ...z, ...(z.offset != null ? { offset: 1 - z.offset } : {}) })).reverse(), x = e.animate(q, o); l.push(x); return x; }, up = [...Array(21)].map((_, i) => { const p = i / 20; return Math.max(0, H - mix(rh, H, p) / mix(k0, 1, p)); });
-  const main = run(win, [{ transform: `translate3d(${r.l - b.left}px,${r.t}px,0) scale(${k0})` }, { transform: 'translate3d(0,0,0) scale(1)' }]); run(cut, up.map(v => ({ transform: `translate3d(0,${-v}px,0)` }))); run(page, up.map(v => ({ transform: `translate3d(0,${v}px,0)` })));
-  run(grey, [{ opacity: 1 }, { opacity: 1, offset: .12 }, { opacity: 0, offset: .6 }, { opacity: 0 }]); for (const e of win.querySelectorAll('.edge')) run(e, [{ opacity: 1 }, { opacity: 1, offset: .6 }, { opacity: 0 }]); if (k0 < .5) run(cut, [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1 }]);
-  if (k) { k.style.transform = `scale(${1 / k0})`; run(k, [{ opacity: 1 }, { opacity: 1, offset: .08 }, { opacity: 0, offset: .4 }, { opacity: 0 }]); } else run(win, [{ opacity: 0 }, { opacity: 1, offset: .3 }, { opacity: 1 }]);
+  const run = (e, f, x = {}) => { const q = open ? f : f.map(z => ({ ...z, ...(z.offset != null ? { offset: 1 - z.offset } : {}) })).reverse(), z = e.animate(q, { ...o, ...x }); l.push(z); return z; }, P = open ? PS : PS.map(p => 1 - p).reverse(), up = P.map(p => Math.max(0, H - mix(rh, H, p) / mix(k0, 1, p)));
+  const main = run(win, P.map(p => ({ transform: `translate3d(${mix(r.l - b.left, 0, p)}px,${mix(r.t, 0, p)}px,0) scale(${mix(k0, 1, p)})` }))); run(cut, up.map(v => ({ transform: `translate3d(0,${-v}px,0)` }))); run(page, up.map(v => ({ transform: `translate3d(0,${v}px,0)` })));
+  const fade = (e, inn, out) => l.push(e.animate((open ? inn : out).map(([opacity, offset]) => ({ opacity, offset })), o)); // opening and closing have their own moments: [how visible, when]
+  fade(grey, [[1, 0], [1, .06], [0, .4], [0, 1]], [[0, 0], [1, .3], [1, 1]]); for (const e of win.querySelectorAll('.edge')) fade(e, [[1, 0], [1, .3], [0, .75], [0, 1]], [[0, 0], [1, .15], [1, 1]]); if (k0 < .5) fade(cut, [[0, 0], [1, .14], [1, 1]], [[1, 0], [1, .3], [0, .55], [0, 1]]);
+  if (k) { k.style.transform = `scale(${1 / k0})`; fade(k, [[1, 0], [1, .04], [0, .26], [0, 1]], [[0, 0], [0, .1], [1, .36], [1, 1]]); } else fade(win, [[0, 0], [1, .2], [1, 1]], [[1, 0], [1, .15], [0, .45], [0, 1]]);
+  if (open) comeIn([...g.children].filter(e => e.offsetHeight && !e.classList.contains('top')), 0, 22, 70, ms - 70); // the parts of the page arrive one after another
   return [main, win];
 }
-const veil = (open, ms) => { const v = node('veil'); document.body.append(v); v.animate(open ? [{ opacity: 0 }, { opacity: .7 }] : [{ opacity: .7 }, { opacity: 0 }], { duration: ms, easing: OPEN, fill: 'both' }); return v; };
+/* parts of a screen float in one after another; all of them are at rest after ms */
+const comeIn = (l, x, y, wait, ms) => { if (calm.matches) return; l = l.slice(0, 9); const step = Math.min(38, ms * .4 / Math.max(1, l.length)); l.forEach((e, i) => e.animate([{ opacity: 0, transform: `translate3d(${x}px,${y}px,0)`, easing: SOFT }, { opacity: 1, transform: 'translate3d(0,0,0)' }], { duration: ms * .6, delay: wait + i * step, fill: 'backwards' })); };
+const veil = (open, ms) => { const v = node('veil'); document.body.append(v); v.animate(open ? [{ opacity: 0, easing: SOFT }, { opacity: .7 }] : [{ opacity: .7, easing: SOFT }, { opacity: 0 }], { duration: ms, fill: 'both' }); return v; };
 const footIn = ms => { for (const e of $('foot').children) e.animate([{ opacity: 0 }, { opacity: 0, offset: .55 }, { opacity: 1 }], { duration: ms }); };
 function play(main, gone) { moving = () => { main.cancel(); gone.forEach(e => e.remove()); }; const m = moving; main.onfinish = () => { if (moving === m) settle(); }; }
 function expand(r, change) { // the old screen stays in front as a copy, the new one waits ready behind it
-  settle(); if (calm.matches) return change(); r ||= lower(); const ms = 460, k = cardOf(r), old = ghost('front'), ft = plain($('foot').cloneNode(true)); ft.removeAttribute('id'); ft.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); ft.inert = true;
+  settle(); if (calm.matches) return change(); r ||= lower(); const ms = 600, k = cardOf(r), old = ghost('front'), ft = plain($('foot').cloneNode(true)); ft.removeAttribute('id'); ft.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); ft.inert = true;
   change(); footIn(ms); document.body.append(ft); for (const e of ft.children) e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }); const v = veil(true, ms), b = box($('app')), [main, win] = morph(r, k, ghost(''), b, true, ms); play(main, [old, v, win, ft]);
 }
 function collapse(r, change) {
-  settle(); if (calm.matches) return change(); r ||= lower(); const ms = 400, g = ghost(''); change(); footIn(ms); const v = veil(false, ms), [main, win] = morph(r, r.k, g, box($('app')), false, ms); play(main, [v, win]);
+  settle(); if (calm.matches) return change(); r ||= lower(); const ms = 520, g = ghost(''); change(); footIn(ms); const v = veil(false, ms), [main, win] = morph(r, r.k, g, box($('app')), false, ms); play(main, [v, win]);
 }
 /* ===== the bubble under the chosen tab: it stretches like a drop, flows over through a thin neck and closes again ===== */
 const BUB = [['nav', 'nav.bar'], ['seg', '#app .seg'], ['hr', '#app .hr'], ['c0', '#app .chips', 0], ['c1', '#app .chips', 1], ['c2', '#app .chips', 2]], bub = {}; // bub: i = chosen button, a, b, p = on the way from a to b
@@ -182,12 +186,12 @@ function drop1(A, B, p) { // outline of the drop between two buttons
 }
 const ink = (v, p) => { const c = v.getContext('2d'), P = new Path2D(p); c.setTransform(v._d, 0, 0, v._d, 0, 0); c.clearRect(0, 0, v.width, v.height); c.fillStyle = v._c; c.fill(P); if (v._s) { c.lineWidth = .8; c.strokeStyle = v._s; c.stroke(P); } };
 function bubDraw(k) {
-  const el = bubEl(k), q = bub[k]; if (!el || !q) return; if (q.a != null && q.m && q.m.el === el && q.m.a === q.a && q.m.b === q.b && q.m.v.isConnected) return ink(q.m.v, drop1(q.m.A, q.m.B, q.p)); const l = [...el.children].filter(e => e.tagName === 'BUTTON'), pad = k === 'nav' ? [2, 3] : [0, 0], R = i => { const e = l[i]; return e && { x: e.offsetLeft + pad[0], y: e.offsetTop + pad[1], w: e.offsetWidth - 2 * pad[0], h: e.offsetHeight - 2 * pad[1] }; }, A = R(q.a ?? q.i), B = R(q.b ?? q.i); if (!A || !B) return;
+  const el = bubEl(k), q = bub[k]; if (!el || !q) return; if (q.a != null && q.m && q.m.el === el && q.m.a === q.a && q.m.b === q.b && q.m.v.isConnected) return ink(q.m.v, drop1(q.m.A, q.m.B, q.p)); el.classList.add('gy'); const l = [...el.children].filter(e => e.tagName === 'BUTTON'), pad = k === 'nav' ? [2, 3] : [0, 0], R = i => { const e = l[i]; return e && { x: e.offsetLeft + pad[0], y: e.offsetTop + pad[1], w: e.offsetWidth - 2 * pad[0], h: e.offsetHeight - 2 * pad[1] }; }, A = R(q.a ?? q.i), B = R(q.b ?? q.i); if (!A || !B) return;
   let v = el.querySelector(':scope > .bub'); if (!v) { v = document.createElement('canvas'); v.className = 'bub'; v.setAttribute('aria-hidden', 'true'); el.prepend(v); el.classList.add('gy'); }
   q.m = q.a == null ? null : { el, v, A, B, a: q.a, b: q.b }; const cs = getComputedStyle(v), d = Math.min(3, devicePixelRatio || 1) * Z, w = el.clientWidth, t = el.clientHeight; v._d = d; v._c = cs.color; v._s = k === 'nav' ? cs.borderTopColor : ''; if (v.width !== Math.round(w * d) || v.height !== Math.round(t * d)) { v.width = Math.round(w * d); v.height = Math.round(t * d); } ink(v, drop1(A, B, q.a == null ? 0 : q.p));
 }
 function bubRun(k, a, b, p, end) { // flows from where it is to one of the two ends
-  const q = bub[k] ??= {}; cancelAnimationFrame(q.f); Object.assign(q, { a, b, p, i: end ? b : a }); const stop = () => { delete q.a; delete q.b; q.p = 0; bubDraw(k); }; if (calm.matches || p === end) return stop(); const ms = Math.max(140, 400 * Math.abs(end - p)), free = p > 0 && p < 1; let t0 = 0, u = 0;
+  const q = bub[k] ??= {}; cancelAnimationFrame(q.f); Object.assign(q, { a, b, p, i: end ? b : a }); const stop = () => { delete q.a; delete q.b; q.p = 0; bubDraw(k); }; if (calm.matches || p === end) return stop(); const ms = Math.max(160, 480 * Math.abs(end - p)), free = p > 0 && p < 1; let t0 = 0, u = 0;
   const go = t => { u = Math.min(1, u + (t0 ? Math.min(34, t - t0) : 0) / ms); t0 = t; q.p = mix(p, end, free ? 1 - (1 - u) ** 2 : u * u * (3 - 2 * u)); if (u === 1) return stop(); bubDraw(k); q.f = requestAnimationFrame(go); }; bubDraw(k); q.f = requestAnimationFrame(go);
 }
 const bubTo = (k, i) => { const q = bub[k]; if (!q || q.i === i || i < 0) return; const el = bubEl(k), l = el && [...el.children].filter(e => e.tagName === 'BUTTON'); if (!l || !l[q.i] || !l[i] || Math.abs(l[q.i].offsetTop - l[i].offsetTop) > 4) { cancelAnimationFrame(q.f); bub[k] = { i }; return bubDraw(k); } bubRun(k, q.i, i, 0, 1); };
@@ -204,7 +208,16 @@ document.addEventListener('touchmove', e => {
 const letGo = ok => { const d = bd; bd = null; if (!d?.on) return; const q = bub[d.k], el = bubEl(d.k); if (!q || !el || q.a == null) return; const was = q.i, { a, b, p } = q, end = ok ? +(p > .5) : null, to = ok ? end ? b : a : was; if (to === a || to === b) bubRun(d.k, a, b, p, +(to === b)); else { delete q.a; delete q.b; bubDraw(d.k); } if (to !== was) [...el.children].filter(z => z.tagName === 'BUTTON')[to].click(); };
 document.addEventListener('touchend', () => letGo(true)); document.addEventListener('touchcancel', () => letGo(false));
 /* tabs and months slide in from the side they lie on */
-const slideIn = (sel, dir) => { if (!calm.matches) document.querySelectorAll(sel).forEach(e => e.animate([{ transform: `translateX(${dir * 100}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: EASE })); };
+const slideIn = (sel, dir) => { if (calm.matches) return; const l = [...document.querySelectorAll(sel)].filter(e => e.offsetHeight); if (l.length === 1) return l[0].animate([{ transform: `translate3d(${dir * 100}%,0,0)`, opacity: 0, easing: SOFT }, { transform: 'translate3d(0,0,0)', opacity: 1 }], { duration: 460 }); comeIn(l, dir * 70, 0, 0, 560); };
+const fillUp = () => { if (!calm.matches) document.querySelectorAll('#app .yb i,#app .tr i,#app .bb').forEach((e, i) => { e.style.transformOrigin = '0 0'; e.animate([{ transform: 'scaleX(0)', easing: SOFT }, { transform: 'scaleX(1)' }], { duration: 700, delay: 120 + Math.min(i, 9) * 40, fill: 'backwards' }); }); };
+/* numbers and bars of the running exercise flow from the old value to the new one */
+const meters = () => { const o = {}; document.querySelectorAll('#app .ch').forEach(c => c.querySelectorAll(':scope > div').forEach((d, i) => { const b = d.querySelector('b')?.firstChild, z = d.querySelector('.hb i'); if (b && z) o[c.parentNode.id + i] = { t: b, n: parseFloat(b.textContent.replace(/,/g, '')) || 0, z, w: parseFloat(z.style.width) || 0 }; })); const a = document.querySelectorAll('#aim .ab'); a.forEach((e, i) => { o['aim' + i] = { on: e.querySelectorAll('.on,.hi').length, e }; }); return o; };
+function flow(was) {
+  if (calm.matches) return; const now = meters(); for (const k in now) { const a = was[k], b = now[k]; if (!a) continue;
+    if (b.e) { [...b.e.children].slice(a.on, b.on).forEach(e => { e.style.transformOrigin = '0 0'; e.animate([{ transform: 'scaleX(0)', easing: SOFT }, { transform: 'scaleX(1)' }], { duration: 480 }); }); continue; }
+    if (b.w !== a.w && b.w) { b.z.style.transformOrigin = '0 0'; b.z.animate([{ transform: `scaleX(${a.w / b.w})`, easing: SOFT }, { transform: 'scaleX(1)' }], { duration: 600 }); }
+    if (b.n !== a.n) { const end = b.t.textContent, d = /\./.test(end) ? 1 : 0; let t0 = 0; const go = t => { t0 ||= t; const p = Math.min(1, (t - t0) / 520); b.t.textContent = p < 1 ? f(mix(a.n, b.n, spring(p)), d) : end; if (p < 1 && b.t.isConnected) requestAnimationFrame(go); }; b.t.textContent = f(a.n, d); requestAnimationFrame(go); } }
+}
 /* cards that open in place change their height smoothly */
 function unfold(sel) {
   const old = [...document.querySelectorAll('#app ' + sel)].map(e => e.offsetHeight); render(); if (calm.matches) return;
@@ -241,9 +254,9 @@ function render() {
   theme();
   const c = cur(); if (['log', 'det'].includes(c.v) && !D.w[wid()]) { S = [{ v: 'home' }]; return render(); }
   const main = S.length === 1 && TABS.includes(c.v); $('top').hidden = !main; if (main) topDraw(c.v); if ($('drw').open && !$('drw').dataset.c) $('drw').innerHTML = V.menu();
-  $('app').innerHTML = (main ? '<div class="hd"></div>' : '') + '<p id="note" role="status"></p>' + V[c.v](c); $('note').textContent = note;
+  const was = c.v === 'log' ? meters() : null; $('app').innerHTML = (main ? '<div class="hd"></div>' : '') + '<p id="note" role="status"></p>' + V[c.v](c); $('note').textContent = note;
   $('foot').innerHTML = c.v === 'log' ? (D.w[wid()].on ? '<div class="bar" id="rest"></div>' : '') : TABS.includes(c.v) && S.length === 1 ? `<nav class="bar" aria-label="Main">${NAV.map(n => n ? `<button data-a="tab" data-v="${n[0]}"${n[0] === c.v ? ' aria-current="page"' : ''}>${svg(n[2])}${n[1]}</button>` : `<button class="plus" data-a="plus" aria-label="${active() ? 'Workout running, continue' : 'New workout'}">${active() ? '<span class="live"><i></i><span id="live"></span></span>' + svg('<path d="M8 5.500v13l11-6.500z" fill="currentColor"/>') : svg('<path d="M12 4v16M4 12h16"/>')}</button>`).join('')}</nav>` : '';
-  document.body.classList.toggle('run', !!$('live')); restDraw(); if ($('ll')) libList(); draw(); bubbles();
+  document.body.classList.toggle('run', !!$('live')); restDraw(); if ($('ll')) libList(); draw(); bubbles(); if (was) flow(was);
   ls.set('nav', { S: S.map(({ v, id, t, m, p, g }) => ({ v, id, t, m, p, g })), at: Date.now() });
 }
 
@@ -699,6 +712,7 @@ setInterval(restDraw, 500);
 function startRest(x) { rsl = restOf(x) * 1000; rest = Date.now() + rsl; try { ac ??= new (window.AudioContext || window.webkitAudioContext); ac.resume(); } catch {} restDraw(); }
 function beep() { try { for (const t of [0, .25, .5]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g).connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + .14); } } catch {} }
 function toast(t, u) { undo = u || null; $('toast').innerHTML = `<span>${esc(t)}</span>${u ? '<button data-a="undo">Undo</button>' : ''}`; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => { $('toast').hidden = true; undo = null; }, u ? 7000 : 3500); }
+{ const d = $('dlg'), shut = d.close.bind(d); d.close = () => { if (d.open && !calm.matches) { const g = d.cloneNode(true); g.removeAttribute('id'); g.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); g.inert = true; g.style.cssText = 'position:fixed;inset:0;z-index:10;animation:none'; document.body.append(g); g.animate([{ transform: 'none', opacity: 1, easing: SOFT }, { transform: 'translate3d(0,70px,0) scale(.96)', opacity: 0 }], { duration: 260, fill: 'forwards' }).onfinish = () => g.remove(); } shut(); }; }
 let opts = []; function ask(h, p, o) { opts = o; $('dlg').innerHTML = `<h2>${esc(h)}</h2>${p ? `<p>${esc(p)}</p>` : ''}<div class="stack">${o.map(([l, , c], i) => `<button class="${c || 'sec'}" data-a="opt" data-x="${i}">${esc(l)}</button>`).join('')}<button class="sec" style="background:none" data-a="opt" data-x="-1">Cancel</button></div>`; $('dlg').showModal(); }
 
 /* ===== actions ===== */
@@ -739,7 +753,7 @@ const running = () => { if (!active()) return false; S = [{ v: 'home' }, { v: 'l
 const A = {
   back, opt(v, d) { $('dlg').close(); opts[d.x]?.[1](); }, undo() { const u = undo; $('toast').hidden = true; undo = null; u?.(); },
   menu() { const d = $('drw'); if (d.open) return; settle(); d.innerHTML = V.menu(); d.showModal(); d.focus(); d.scrollTop = 0; }, mx() {},
-  tab(v) { slideTo(v); }, go(v, d) { go(v, { m: d.m, p: d.p, g: d.g, id: d.id }); }, sett(v) { const o = ['w', 'y', 'b', 'r'], d = o.indexOf(v) - o.indexOf(cur().t || 'w'); delete F.mo; cur().t = v; render(); if (d) slideIn('#app > :not(.seg)', Math.sign(d)); },
+  tab(v) { slideTo(v); }, go(v, d) { go(v, { m: d.m, p: d.p, g: d.g, id: d.id }); }, sett(v) { const o = ['w', 'y', 'b', 'r'], d = o.indexOf(v) - o.indexOf(cur().t || 'w'); delete F.mo; cur().t = v; render(); if (d) { slideIn('#app > :not(.seg):not(.hd:empty)', Math.sign(d)); fillUp(); } },
   plus() { active() ? go('log') : go('new'); }, day(v) { const l = past().filter(([, w]) => iso(w.start) === v); l.length === 1 ? go('det', { id: l[0][0] }) : go('his', { d: v }); }, det(v) { go('det', { id: v }); },
   jump(v, d) { expand(from, () => { S = [{ v, ...(d.t ? { t: d.t } : {}) }]; render(); scrollTo(0, 0); }); }, more() { cur().more = true; render(); },
   avdel() { if (!can('s')) return; const s = cfg(), o = s.av; delete s.av; put('s', 'main', s); render(); assets?.delete(o).catch(() => {}); },
@@ -915,11 +929,11 @@ function peek(v) { // the neighbouring window, drawn beside the current one
 }
 const step = () => $('app').offsetWidth + 16, shift = (el, x) => { el.style.transform = `translate3d(${x}px,0,0)`; }; /* finger distance is turned into page pixels below */
 function glide(g, x, dir, v) { // finish the move: to window v, or back when v is empty
-  const a = $('app'), w = step(), end = v ? -dir * w : 0, ms = calm.matches ? 1 : Math.max(200, Math.min(430, Math.abs(end - x) * 1.1)), o = { duration: ms, easing: EASE, fill: 'forwards' };
+  const a = $('app'), w = step(), end = v ? -dir * w : 0, ms = calm.matches ? 1 : Math.max(260, Math.min(520, Math.abs(end - x) * 1.3)), o = { duration: ms, fill: 'forwards' };
   if (v) topDraw(v);
   if (bub.nav && (!g || !v) && bub.nav.a != null) bubRun('nav', bub.nav.a, bub.nav.b, bub.nav.p, 0); else if (v) { const i = NAV.findIndex(n => n && n[0] === v), q = bub.nav; if (q?.a != null && q.b === i && q.i !== i) bubRun('nav', q.a, q.b, q.p, 1); else bubTo('nav', i); }
   if (v) document.querySelectorAll('nav [data-v]').forEach(n => n.dataset.v === v ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'));
-  const an = a.animate([{ transform: `translate3d(${x}px,0,0)` }, { transform: `translate3d(${end}px,0,0)` }], o); g?.animate([{ transform: `translate3d(${x + dir * w}px,0,0)` }, { transform: `translate3d(${end + dir * w}px,0,0)` }], o);
+  const an = a.animate([{ transform: `translate3d(${x}px,0,0)`, easing: SOFT }, { transform: `translate3d(${end}px,0,0)` }], o); g?.animate([{ transform: `translate3d(${x + dir * w}px,0,0)`, easing: SOFT }, { transform: `translate3d(${end + dir * w}px,0,0)` }], o);
   moving = () => { if (v) setTab(v); an.cancel(); a.style.transform = ''; g?.remove(); }; const m = moving; an.onfinish = () => { if (moving === m) settle(); };
 }
 function slideTo(v) {
@@ -1122,7 +1136,7 @@ let wh = 0; document.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.
 
 /* ===== backup and restore, phone version ===== */
 const backupInfo = () => { const t = ls.get('backup', 0); return t ? 'Last: ' + when(t) : 'Not saved yet'; };
-const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-25-2e4a9e</span></span>${I.chev}</button></div>`;
+const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-25-7a9db2</span></span>${I.chev}</button></div>`;
 /* the app restarts itself for a new version, never while something is being typed or edited */
 if (navigator.standalone === true) document.documentElement.classList.add('ios');
 const calmNow = () => ['home', 'his', 'sum', 'lib', 'set', 'det'].includes(cur().v) && !$('dlg').open && !$('drw').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && !drag && !moving;
