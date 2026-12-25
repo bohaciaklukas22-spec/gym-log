@@ -181,6 +181,8 @@ dialog[open],dialog[open]::backdrop,#toast:not([hidden]),#drw[open],#drw[open]::
 .noline .card,.noline .big,.noline .list,.noline .bar,.noline .rec div,.noline dialog,.noline .ex.now,.noline .bot.op,.noline .chs button,.noline #pk>[data-a=lopen]{border-color:transparent}
 /* without outlines the bottom bar keeps a fine grey edge */
 .noline .bar{border:1px solid #48484a}
+/* without outlines the cards catch a little light on their upper edge, which runs out along the corners */
+.noline .card,.noline .big,.noline .list,.noline .rec div,.noline .ex.now{border-width:1px 0 0;border-color:#38383a}.noline dialog{border-width:1px 0 0;border-color:#48484a}
 </style></head><body>
 <main id="app" class="app"><h1>Gym log</h1><p class="dim">Loading your workouts…</p></main>
 <header id="top" class="hd top" hidden><button data-a="menu" aria-label="Open menu"></button><h1></h1><div></div></header>
