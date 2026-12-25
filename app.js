@@ -144,23 +144,64 @@ function ghost(cls) {
   document.body.append(g); return g;
 }
 const lower = () => ({ t: vh() * .55, l: vw() * .2, r: vw() * .8, b: vh() * .75 });
-/* the visible screen shrunk into the tapped place: scaled to its width and cut to its height */
-function tucked(el, r) { const b = box(el), y = Math.max(0, -b.top), k = Math.max(.12, Math.min(1, (r.r - r.l) / b.width)), z = Math.max(0, b.height - y - (r.b - r.t) / k); return { transform: `translate(${r.l - b.left}px, ${r.t - b.top - y * k}px) scale(${k})`, clipPath: `inset(${y}px 0px ${z}px 0px round ${(r.c ?? 22) / k}px)` }; }
-function spread(el) { const b = box(el), y = Math.max(0, -b.top); return { transform: 'translate(0px, 0px) scale(1)', clipPath: `inset(${y}px 0px ${Math.max(0, b.height - y - vh())}px 0px round 44px)` }; }
-/* what lies behind steps back a little and gets darker */
-const behind = (l, out, o) => l.map(e => { const b = box(e); e.style.transformOrigin = `50% ${vh() / 2 - b.top}px`; const f = [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.93)', opacity: .35 }]; return e.animate(out ? f : f.reverse(), o); });
-const footIn = () => { for (const e of $('foot').children) e.animate([{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }], { duration: 420 }); };
+/* the tapped card itself grows into the new screen: its frame moves from its own edges to the edges of the display, the card fades out inside it and the screen fades in; closing goes the same way back */
+const mix = (a, b, p) => a + (b - a) * p;
+function grow(el, r, n = 18) { // the screen, cut to the growing frame
+  const b = box(el), y = Math.max(0, -b.top); return [...Array(n + 1)].map((_, i) => { const p = i / n, w = mix(r.r - r.l, b.width, p), t = mix(r.b - r.t, vh(), p), k = w / b.width; return { transform: `translate(${mix(r.l, b.left, p) - b.left}px, ${mix(r.t, 0, p) - b.top - y * k}px) scale(${k})`, clipPath: `inset(${y}px 0px ${Math.max(0, b.bottom - b.top - y - t / k)}px 0px round ${mix(r.c ?? 22, 40, p) / k}px)` }; });
+}
+function cardOf(r) { // a copy of the tapped card, inside a copy of its parent so it keeps its look
+  const e = r?.n; if (!e?.parentNode?.cloneNode || !e.isConnected) return r?.k || null; const w = e.parentNode.cloneNode(false), c = e.cloneNode(true); for (const x of [w, c, ...c.querySelectorAll('[id]')]) x.removeAttribute('id');
+  w.style.cssText = `all:unset;position:absolute;left:-2px;top:-2px;display:block;transform-origin:0 0;width:${r.r - r.l}px;height:${r.b - r.t}px`; Object.assign(c.style, { margin: 0, width: '100%', height: '100%', boxSizing: 'border-box' }); w.append(c); delete r.n; return r.k = w;
+}
+function frame(r, k, b, open, o) { // the frame with the card in it, on top of the screen
+  const f = document.createElement('div'); f.className = 'shell'; f.inert = true; f.setAttribute('aria-hidden', 'true'); if (k) f.append(k); document.body.append(f); const go = q => open ? q : q.map(z => ({ ...z, ...(z.offset != null ? { offset: 1 - z.offset } : {}) })).reverse();
+  const l = [f.animate(go([{ left: r.l + 'px', top: r.t + 'px', width: r.r - r.l + 'px', height: r.b - r.t + 'px', borderRadius: (r.c ?? 22) + 'px' }, { left: b.left + 'px', top: '0px', width: b.width + 'px', height: vh() + 'px', borderRadius: '40px' }]), o), f.animate(go([{ backgroundColor: '#1c1c1e' }, { backgroundColor: '#1c1c1e00', offset: .45 }, { backgroundColor: '#1c1c1e00' }]), o), f.animate(go([{ borderColor: 'var(--ol)' }, { borderColor: 'var(--ol)', offset: .7 }, { borderColor: 'transparent' }]), o)];
+  if (k) l.push(k.animate(go([{ transform: 'scale(1)' }, { transform: `scale(${b.width / (r.r - r.l)})` }]), o), k.animate(go([{ opacity: 1 }, { opacity: 0, offset: .35 }, { opacity: 0 }]), o)); return [f, l];
+}
+const footIn = () => { for (const e of $('foot').children) e.animate([{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1 }], { duration: 480 }); }, OPEN = 'cubic-bezier(.45,.05,.1,1)';
 function expand(r, change) {
-  settle(); if (calm.matches) return change(); const g = ghost('under'), ft = $('foot').cloneNode(true); ft.removeAttribute('id'); ft.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); ft.inert = true; change(); footIn(); document.body.append(ft);
-  const a = $('app'), o = { duration: 520, easing: EASE, fill: 'both' }; a.style.transformOrigin = '0 0'; const an = a.animate([tucked(a, r || lower()), spread(a)], o), l = [an, a.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 90, easing: 'linear' }), a.animate([{ backgroundColor: '#3a3a3c' }, { backgroundColor: '#1c1c1e', offset: .5 }, { backgroundColor: '#000' }], { duration: 520 }), ...behind([g], true, o)];
-  for (const e of ft.children) e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
-  moving = () => { l.forEach(x => x.cancel()); a.style.transformOrigin = ''; g.remove(); ft.remove(); }; const m = moving; an.onfinish = () => { if (moving === m) settle(); };
+  settle(); if (calm.matches) return change(); r ||= lower(); const k = cardOf(r), g = ghost('under'), ft = $('foot').cloneNode(true); ft.removeAttribute('id'); ft.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); ft.inert = true; change(); footIn(); document.body.append(ft);
+  const a = $('app'), o = { duration: 560, easing: OPEN, fill: 'both' }; a.style.transformOrigin = '0 0'; const full = box(a), gr = grow(a, r), an = a.animate(gr, o), [f, fl] = frame(r, k, full, true, o), l = [an, ...fl, a.animate([{ backgroundColor: '#1c1c1e' }, { backgroundColor: '#1c1c1e', offset: .4 }, { backgroundColor: '#000' }], o), g.animate([{ opacity: 1 }, { opacity: .3 }], o)];
+  for (const c of [...a.children].slice(0, 25)) l.push(c.animate([{ opacity: 0 }, { opacity: 0, offset: .15 }, { opacity: 1, offset: .6 }, { opacity: 1 }], { duration: 560 })); for (const e of ft.children) e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' });
+  moving = () => { l.forEach(x => x.cancel()); a.style.transformOrigin = ''; g.remove(); ft.remove(); f.remove(); }; const m = moving; an.onfinish = () => { if (moving === m) settle(); };
 }
 function collapse(r, change) {
-  settle(); if (calm.matches) return change(); const g = ghost('over'), full = spread(g), end = tucked(g, r || lower()); change(); footIn(); g.style.transformOrigin = '0 0';
-  const o = { duration: 440, easing: EASE, fill: 'both' }, t = $('top'), els = [$('app'), ...(t.hidden ? [] : [t])], an = g.animate([full, end], o), l = behind(els, false, o); g.animate([{ opacity: 1 }, { opacity: 1, offset: .65 }, { opacity: 0 }], { duration: 440, fill: 'both' });
-  moving = () => { l.forEach(x => x.cancel()); els.forEach(e => { e.style.transformOrigin = ''; }); g.remove(); }; const m = moving; an.onfinish = () => { if (moving === m) settle(); };
+  settle(); if (calm.matches) return change(); r ||= lower(); const g = ghost('over'), fs = grow(g, r).reverse(), o = { duration: 480, easing: OPEN, fill: 'both' }; change(); footIn(); g.style.transformOrigin = '0 0';
+  const an = g.animate(fs, o), [f, fl] = frame(r, r.k, box($('app')), false, o), t = $('top'), els = [$('app'), ...(t.hidden ? [] : [t])], l = [...fl, ...els.map(e => e.animate([{ opacity: .3 }, { opacity: 1 }], o))]; if (!r.k) l.push(f.animate([{ opacity: 1 }, { opacity: 1, offset: .6 }, { opacity: 0 }], o), g.animate([{ opacity: 1 }, { opacity: 1, offset: .6 }, { opacity: 0 }], o));
+  moving = () => { l.forEach(x => x.cancel()); g.remove(); f.remove(); }; const m = moving; an.onfinish = () => { if (moving === m) settle(); };
 }
+/* ===== the bubble under the chosen tab: it stretches like a drop, flows over through a thin neck and closes again ===== */
+const BUB = [['nav', 'nav.bar'], ['seg', '#app .seg'], ['hr', '#app .hr'], ['c0', '#app .chips', 0], ['c1', '#app .chips', 1], ['c2', '#app .chips', 2]], bub = {}; // bub: i = chosen button, a, b, p = on the way from a to b
+const bubEl = k => { const [, q, n] = BUB.find(z => z[0] === k); return document.querySelectorAll(q)[n || 0]; }, bubOn = el => { const l = [...el.children].filter(e => e.tagName === 'BUTTON'), on = l.filter(e => e.getAttribute('aria-pressed') === 'true' || e.hasAttribute('aria-current')); return on.length === 1 ? l.indexOf(on[0]) : -1; };
+function drop1(A, B, p) { // outline of the drop between two buttons
+  const flip = B.x < A.x, X = v => flip ? -v : v, [a0, a1] = flip ? [-A.x - A.w, -A.x] : [A.x, A.x + A.w], [b0, b1] = flip ? [-B.x - B.w, -B.x] : [B.x, B.x + B.w], H = mix(A.h, B.h, p) / 2, cy = mix(A.y + A.h / 2, B.y + B.h / 2, p), c1 = v => Math.max(0, Math.min(1, v)), out = v => 1 - (1 - c1(v)) ** 2.2, inn = v => c1(v) ** 2.2, sm = v => { v = c1(v); return v * v * (3 - 2 * v); };
+  const R = mix(a1, b1, out(p / .85)), L = mix(a0, b0, inn((p - .15) / .85)), hw = mix(H * .9, b1 - b0, sm((p - .2) / .8)), tw = mix(a1 - a0, H * .9, sm(p / .8)), hh = H * mix(.55, 1, sm((p - .15) / .75)), th = H * mix(1, .55, sm((p - .1) / .75)), hl = Math.max(L, R - hw), tr = Math.min(R, L + tw);
+  const cap = (x, l, r, q) => { if (x <= l || x >= r) return 0; const e = Math.min(q, (r - l) / 2), d = Math.min(x - l, r - x); return d >= e ? q : q * Math.sqrt(1 - ((e - d) / e) ** 2); }, gap = hl - tr, neck = H * mix(1, .17, sm(gap / 26)), m0 = (L + tr) / 2, m1 = (hl + R) / 2;
+  const half = x => { let v = Math.max(cap(x, L, tr, th), cap(x, hl, R, hh)); if (x > m0 && x < m1) { const g0 = tr - th * .6, g1 = hl + hh * .6, e = mix(th, hh, sm((x - m0) / (m1 - m0))), u = g1 <= g0 ? 1 : c1(Math.abs((x - (g0 + g1) / 2) / ((g1 - g0) / 2))); v = Math.max(v, mix(Math.min(neck, e), e, u ** 3)); } return v; };
+  const N = 60, up = [], dn = []; for (let i = 0; i <= N; i++) { const x = mix(L, R, (1 - Math.cos(Math.PI * i / N)) / 2), v = half(x); up.push(`${X(x).toFixed(1)} ${(cy - v).toFixed(1)}`); dn.push(`${X(x).toFixed(1)} ${(cy + v).toFixed(1)}`); } return 'M' + up.concat(dn.reverse()).join('L') + 'Z';
+}
+function bubDraw(k) {
+  const el = bubEl(k), q = bub[k]; if (!el || !q) return; const l = [...el.children].filter(e => e.tagName === 'BUTTON'), pad = k === 'nav' ? [2, 3] : [0, 0], R = i => { const e = l[i]; return e && { x: e.offsetLeft + pad[0], y: e.offsetTop + pad[1], w: e.offsetWidth - 2 * pad[0], h: e.offsetHeight - 2 * pad[1] }; }, A = R(q.a ?? q.i), B = R(q.b ?? q.i); if (!A || !B) return;
+  let v = el.querySelector(':scope > .bub'); if (!v) { v = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); v.setAttribute('class', 'bub'); v.setAttribute('aria-hidden', 'true'); v.append(document.createElementNS('http://www.w3.org/2000/svg', 'path')); el.prepend(v); el.classList.add('gy'); }
+  v.firstChild.setAttribute('d', drop1(A, B, q.a == null ? 0 : q.p));
+}
+function bubRun(k, a, b, p, end) { // flows from where it is to one of the two ends
+  const q = bub[k] ??= {}; cancelAnimationFrame(q.f); Object.assign(q, { a, b, p, i: end ? b : a }); const stop = () => { delete q.a; delete q.b; q.p = 0; bubDraw(k); }; if (calm.matches || p === end) return stop(); const t0 = performance.now(), ms = Math.max(160, 520 * Math.abs(end - p));
+  const go = t => { const u = Math.min(1, Math.max(0, (t - t0) / ms)); q.p = mix(p, end, p === 0 || p === 1 ? (u < .5 ? 2 * u * u : 1 - 2 * (1 - u) ** 2) : 1 - (1 - u) ** 2); if (u === 1) return stop(); bubDraw(k); q.f = requestAnimationFrame(go); }; bubDraw(k); q.f = requestAnimationFrame(go);
+}
+const bubTo = (k, i) => { const q = bub[k]; if (!q || q.i === i || i < 0) return; const el = bubEl(k), l = el && [...el.children].filter(e => e.tagName === 'BUTTON'); if (!l || !l[q.i] || !l[i] || Math.abs(l[q.i].offsetTop - l[i].offsetTop) > 4) { cancelAnimationFrame(q.f); bub[k] = { i }; return bubDraw(k); } bubRun(k, q.i, i, 0, 1); };
+function bubbles() { // after every drawing of the screen
+  for (const [k] of BUB) { const el = bubEl(k), i = el ? bubOn(el) : -1; if (i < 0) { cancelAnimationFrame(bub[k]?.f); delete bub[k]; continue; } if (!bub[k]) bub[k] = { i }; else if (bub[k].i !== i) { bubTo(k, i); continue; } bubDraw(k); }
+}
+let bd = null; // a finger on the bar pulls the bubble along
+document.addEventListener('touchstart', e => { const el = e.touches.length === 1 && e.target.closest('nav.bar,.seg,.hr'), k = el && BUB.find(z => bubEl(z[0]) === el)?.[0]; bd = k && bub[k] ? { k, el, x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!bd) return; const t = e.touches[0]; if (!bd.on) { const dx = Math.abs(t.clientX - bd.x), dy = Math.abs(t.clientY - bd.y); if (dx < 7 && dy < 7) return; if (dy > dx) { bd = null; return; } bd.on = true; settle(); }
+  if (e.cancelable) e.preventDefault(); if (!bd.el.isConnected) bd.el = bubEl(bd.k); if (!bd.el) { bd = null; return; } const l = [...bd.el.children].filter(z => z.tagName === 'BUTTON'), c = l.map((z, i) => [i, box(z).left + box(z).width / 2]).filter(z => !l[z[0]].classList.contains('plus')), x = t.clientX / Z, q = bub[bd.k]; if (!q) return; cancelAnimationFrame(q.f);
+  let n = c.findIndex(z => z[1] > x); n = n < 0 ? c.length - 1 : Math.max(1, n); const [a, xa] = c[n - 1], [b, xb] = c[n], p = Math.max(0, Math.min(1, (x - xa) / (xb - xa))); Object.assign(q, { a, b, p }); bubDraw(bd.k);
+}, { passive: false });
+const letGo = ok => { const d = bd; bd = null; if (!d?.on) return; const q = bub[d.k], el = bubEl(d.k); if (!q || !el || q.a == null) return; const was = q.i, { a, b, p } = q, end = ok ? +(p > .5) : null, to = ok ? end ? b : a : was; if (to === a || to === b) bubRun(d.k, a, b, p, +(to === b)); else { delete q.a; delete q.b; bubDraw(d.k); } if (to !== was) [...el.children].filter(z => z.tagName === 'BUTTON')[to].click(); };
+document.addEventListener('touchend', () => letGo(true)); document.addEventListener('touchcancel', () => letGo(false));
 /* tabs and months slide in from the side they lie on */
 const slideIn = (sel, dir) => { if (!calm.matches) document.querySelectorAll(sel).forEach(e => e.animate([{ transform: `translateX(${dir * 100}%)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: EASE })); };
 /* cards that open in place change their height smoothly */
@@ -200,7 +241,7 @@ function render() {
   const main = S.length === 1 && TABS.includes(c.v); $('top').hidden = !main; if (main) topDraw(c.v); if ($('drw').open && !$('drw').dataset.c) $('drw').innerHTML = V.menu();
   $('app').innerHTML = (main ? '<div class="hd"></div>' : '') + '<p id="note" role="status"></p>' + V[c.v](c); $('note').textContent = note;
   $('foot').innerHTML = c.v === 'log' ? (D.w[wid()].on ? '<div class="bar" id="rest"></div>' : '') : TABS.includes(c.v) && S.length === 1 ? `<nav class="bar" aria-label="Main">${NAV.map(n => n ? `<button data-a="tab" data-v="${n[0]}"${n[0] === c.v ? ' aria-current="page"' : ''}>${svg(n[2])}${n[1]}</button>` : `<button class="plus" data-a="plus" aria-label="${active() ? 'Workout running, continue' : 'New workout'}">${active() ? '<span class="live"><i></i><span id="live"></span></span>' + svg('<path d="M8 5.500v13l11-6.500z" fill="currentColor"/>') : svg('<path d="M12 4v16M4 12h16"/>')}</button>`).join('')}</nav>` : '';
-  document.body.classList.toggle('run', !!$('live')); restDraw(); if ($('ll')) libList(); draw();
+  document.body.classList.toggle('run', !!$('live')); restDraw(); if ($('ll')) libList(); draw(); bubbles();
   ls.set('nav', { S: S.map(({ v, id, t, m, p, g }) => ({ v, id, t, m, p, g })), at: Date.now() });
 }
 
@@ -834,7 +875,7 @@ const A = {
   }
 };
 $('drw').addEventListener('click', e => { const r = $('drw').getBoundingClientRect(); if (e.target === $('drw') && (e.clientX > r.right || e.clientX < r.left)) shutMenu(); });
-document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || drag?.g) return; if (b.closest('#drw')) { if ($('drw').dataset.c) return; if (b.dataset.a !== 'avdel') shutMenu(); } const d = b.dataset, q = box(b); from = { t: q.top, l: q.left, r: q.right, b: q.bottom, c: parseFloat(getComputedStyle(b).borderRadius) || 16 }; A[d.a](d.v, { ...d, x: +d.x, y: +d.y }); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || drag?.g) return; if (b.closest('#drw')) { if ($('drw').dataset.c) return; if (b.dataset.a !== 'avdel') shutMenu(); } const d = b.dataset, q = box(b); from = { t: q.top, l: q.left, r: q.right, b: q.bottom, c: parseFloat(getComputedStyle(b).borderRadius) || 16, n: b }; A[d.a](d.v, { ...d, x: +d.x, y: +d.y }); });
 document.addEventListener('input', e => {
   const t = e.target, i = t.dataset.i; if (i === 'k' || i === 'r') { const w = D.w[wid()], { x, y } = t.dataset, s = w.ex[x].s[y], n = num(t.value); s[i] = i === 'r' && n != null ? Math.round(n) : n; delete s.a; delete s.o; const cy = i === 'k' ? carry(w, +x, +y, n) : []; if (s.d && !s.r) { s.d = false; t.closest('.set').classList.remove('done'); } t.closest('.set').classList.remove('pre'); saveW(); if (w.on) $('aim').innerHTML = aim(w); const g = $('ch' + x), l = g && hist(w.ex[x].x, w.start, wid())[0]; if (l) { g.innerHTML = chase(w.ex[x], l.s); for (const z of [+y, ...cy]) [$(`ar${x}_${z}`).innerHTML, $(`ak${x}_${z}`).innerHTML] = setDir(w.ex[x], z, l.s); } }
   else if (i === 'sn') { const q = D.w[wid()].ex[t.dataset.x].s[t.dataset.y], v = t.value.slice(0, 120); if (v) { q.n = v; delete q.o; } else delete q.n; saveW(); tall(t); } else if (i === 'q') { F.q = t.value; libList(); } else if (i === 'nq') { cur().q = t.value; $('nl').innerHTML = newHTML(cur()); } else if (i === 'gk' || i === 'gr') F.g[i[1]] = t.value; else if (i === 'en') F.e.n = t.value; else if (i === 'tn') F.t.n = t.value; else if (i === 'bw') F.b.kg = t.value; else if (i === 'bd') F.b.d = t.value;
@@ -874,6 +915,7 @@ const step = () => $('app').offsetWidth + 16, shift = (el, x) => { el.style.tran
 function glide(g, x, dir, v) { // finish the move: to window v, or back when v is empty
   const a = $('app'), w = step(), end = v ? -dir * w : 0, ms = calm.matches ? 1 : Math.max(160, Math.min(320, Math.abs(end - x) * .9)), o = { duration: ms, easing: EASE, fill: 'forwards' };
   if (v) topDraw(v);
+  if (bub.nav && (!g || !v) && bub.nav.a != null) bubRun('nav', bub.nav.a, bub.nav.b, bub.nav.p, 0); else if (v) { const i = NAV.findIndex(n => n && n[0] === v), q = bub.nav; if (q?.a != null && q.b === i && q.i !== i) bubRun('nav', q.a, q.b, q.p, 1); else bubTo('nav', i); }
   if (v) document.querySelectorAll('nav [data-v]').forEach(n => n.dataset.v === v ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'));
   const an = a.animate([{ transform: `translate3d(${x}px,0,0)` }, { transform: `translate3d(${end}px,0,0)` }], o); g?.animate([{ transform: `translate3d(${x + dir * w}px,0,0)` }, { transform: `translate3d(${end + dir * w}px,0,0)` }], o);
   moving = () => { if (v) setTab(v); an.cancel(); a.style.transform = ''; g?.remove(); }; const m = moving; an.onfinish = () => { if (moving === m) settle(); };
@@ -884,7 +926,7 @@ function slideTo(v) {
 }
 document.addEventListener('touchstart', e => {
   const t = e.touches[0]; if (drag?.g || drag?.lock) return; drag = null; if (moving) settle(); const n = TABS.indexOf(cur().v);
-  if (e.touches.length > 1 || S.length > 1 || n < 0 || cur().d || $('dlg').open || $('drw').open || t.clientX < 20 || t.clientX > innerWidth - 20 || e.target.closest('input,select,.bar,#toast')) return;
+  if (e.touches.length > 1 || S.length > 1 || n < 0 || cur().d || $('dlg').open || $('drw').open || t.clientX < 20 || t.clientX > innerWidth - 20 || e.target.closest('input,select,.bar,.seg,.hr,#toast')) return;
   const c = e.target.closest('.chips.x'); if (c && c.scrollWidth > c.clientWidth) return; drag = { x: t.clientX, y: t.clientY, n, dx: 0, dir: 0, pts: [] };
 }, { passive: true });
 document.addEventListener('touchmove', e => {
@@ -892,7 +934,7 @@ document.addEventListener('touchmove', e => {
   if (!d.lock) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; if (Math.abs(dx) <= Math.abs(dy) * 1.2) { drag = null; return; } d.lock = true; d.off = dx; document.activeElement?.blur(); }
   if (e.cancelable) e.preventDefault(); d.dx = (dx - d.off) / Z; d.pts.push([Date.now(), t.clientX]); if (d.pts.length > 5) d.pts.shift();
   const dir = d.dx < 0 ? 1 : d.dx > 0 ? -1 : d.dir; if (dir !== d.dir) { d.g?.remove(); d.dir = dir; const v = TABS[d.n + dir]; d.g = v ? peek(v) : null; }
-  if (!d.g) d.dx *= .25; shift($('app'), d.dx); if (d.g) shift(d.g, d.dx + dir * step());
+  if (!d.g) d.dx *= .25; shift($('app'), d.dx); if (d.g) { shift(d.g, d.dx + dir * step()); if (bub.nav) { const i = v => NAV.findIndex(n => n && n[0] === v); cancelAnimationFrame(bub.nav.f); Object.assign(bub.nav, { a: i(TABS[d.n]), b: i(TABS[d.n + dir]), p: Math.min(1, Math.abs(d.dx) / step()) }); bubDraw('nav'); } }
 }, { passive: false });
 const drop = cancel => { const d = drag; drag = null; if (!d?.lock) return; const p = d.pts, sp = p.length > 1 ? (p.at(-1)[1] - p[0][1]) / Math.max(1, p.at(-1)[0] - p[0][0]) : 0, on = !cancel && d.g && (Math.abs(d.dx) > step() * .35 && sp * d.dir < .3 || sp * d.dir < -.35 && Math.abs(d.dx) > 20); glide(d.g, d.dx, d.dir || 1, on ? TABS[d.n + d.dir] : ''); };
 document.addEventListener('touchend', () => drop(false)); document.addEventListener('touchcancel', () => drop(true));
@@ -1078,7 +1120,7 @@ let wh = 0; document.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.
 
 /* ===== backup and restore, phone version ===== */
 const backupInfo = () => { const t = ls.get('backup', 0); return t ? 'Last: ' + when(t) : 'Not saved yet'; };
-const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-25-f133f7</span></span>${I.chev}</button></div>`;
+const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-25-648cd7</span></span>${I.chev}</button></div>`;
 /* the app restarts itself for a new version, never while something is being typed or edited */
 if (navigator.standalone === true) document.documentElement.classList.add('ios');
 const calmNow = () => ['home', 'his', 'sum', 'lib', 'set', 'det'].includes(cur().v) && !$('dlg').open && !$('drw').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && !drag && !moving;
