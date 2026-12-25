@@ -1,5 +1,5 @@
 /* Keeps the whole app in the phone, so it opens without internet. The version changes with every build. */
-const V = 'gym-log-2026-12-25-523b6a', FILES = ["app.js", "data.js", "icon-180.png", "icon-192.png", "icon-512.png", "index.html", "inter-ext.woff2", "inter.woff2", "local.js", "manifest.webmanifest"];
+const V = 'gym-log-2026-12-25-e1a5e6', FILES = ["app.js", "data.js", "icon-180.png", "icon-192.png", "icon-512.png", "index.html", "inter-ext.woff2", "inter.woff2", "local.js", "manifest.webmanifest"];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('gym-log-') && n !== V).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
