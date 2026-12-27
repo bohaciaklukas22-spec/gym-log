@@ -258,6 +258,15 @@ function setDir(e, y, old) { // reps count only at the same weight: fewer reps w
 const cols = t => `<div class="set sth2"><h3>${t}</h3><span>Reps</span><span>Kg</span><span>Note</span></div>`;
 /* the set to do now: the first open one below the last ticked one, warm-ups first as on the screen */
 const nextSet = e => { const o = [...e.s.keys()].sort((a, b) => !!e.s[b].w1 - !!e.s[a].w1 || a - b), l = o.findLastIndex(y => e.s[y].d); return o.slice(l + 1).find(y => !e.s[y].d) ?? o.find(y => !e.s[y].d); };
+/* sets above this one, in the order on the screen, that were not ticked. Asked once: left out on purpose is remembered until the app closes */
+const leftOut = new Set, setKey = (id, e, y) => [id, e.x, e.oc || 1, y].join('|');
+function missedSets(id, e, y) { const o = [...e.s.keys()].sort((a, b) => !!e.s[b].w1 - !!e.s[a].w1 || a - b), l = o.slice(0, o.indexOf(y)).filter(q => !e.s[q].d && !leftOut.has(setKey(id, e, q))); return l.length ? l : null; }
+function askMissed(id, x, y) {
+  const E = () => D.w[id].ex[x], e = E(), l = missedSets(id, e, y), nm = q => (e.s[q].w1 ? 'Warm-up set ' : 'Working set ') + (e.s.filter((s, i) => !!s.w1 === !!e.s[q].w1 && i <= q).length), go1 = () => A.ck('', { x, y, ok: 1 }), empty = l.find(q => !e.s[q].r);
+  ask(l.length > 1 ? l.length + ' sets above are not ticked' : nm(l[0]) + ' is not ticked', (l.length > 1 ? l.map(nm).join(', ') + '. ' : '') + `You are ticking ${nm(y).toLowerCase()}.`, [
+    empty == null ? [l.length > 1 ? `Tick all ${l.length + 1}` : 'Tick both', () => { const q = E(); for (const i of l) { const s = q.s[i]; s.d = true; s.at = Date.now(); delete s.a; delete s.o; } go1(); }, 'pri'] : ['Fill in the reps', () => $('r' + x + '_' + empty)?.focus(), 'pri'],
+    ['Only this one', () => { for (const i of l) leftOut.add(setKey(id, e, i)); go1(); }]]);
+}
 const clockOf = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 /* when an exercise began: its first ticked set. Times outside the workout (sets ticked later while editing) are not shown */
 const hm = (a, b) => clockOf(a) + (b && clockOf(b) !== clockOf(a) ? '–' + clockOf(b) : '');
@@ -1020,6 +1029,7 @@ const A = {
   offx(v, d) { const id = wid0(), w = D.w[id], e = w?.ex[d.x]; if (!e) return; delete e.off; delete cur().op; put('w', id, w); unfold('.ex'); },
   ck(v, d) {
     const id = wid(), w = D.w[id], e = w.ex[d.x], s = e.s[d.y]; if (cur().op == null) cur().op = d.x; if (!s.d && !s.r) { $('r' + d.x + '_' + d.y).focus(); toast('Add the reps first.'); return; }
+    if (!s.d && w.on && !d.ok && missedSets(id, e, +d.y)) return askMissed(id, d.x, +d.y);
     s.d = !s.d; delete s.a; delete s.o; if (s.d) { if (w.on) s.at = Date.now(); openNext(w, e); } else { if (w.on) { delete s.at; s.a = true; if (e.s.at(-1).o) e.s.pop(); } } const from0 = d.x; if (s.d && w.on && !e.f) { d.x = toFront(w, e); cur().op = d.x; } saveW();
     let hop = -1, msg = ''; if (s.d && w.on && !s.w1) { const l = mates(w, e).filter(q => q === e || q.s.some(z => !z.d && !z.w1)), i = l.indexOf(e); if (l.length > 1) { hop = w.ex.indexOf(l[(i + 1) % l.length]); if (i < l.length - 1) rest = 0; } }
     const mid = hop > d.x && work(w.ex[hop]).length < work(e).length;
@@ -1386,7 +1396,7 @@ let wh = 0; document.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.
 
 /* ===== backup and restore, phone version ===== */
 const backupInfo = () => { const t = ls.get('backup', 0); return t ? 'Last: ' + when(t) : 'Not saved yet'; };
-const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-27-efc49f</span></span>${I.chev}</button></div>`;
+const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-27-c6266c</span></span>${I.chev}</button></div>`;
 /* the app restarts itself for a new version, never while something is being typed or edited */
 if (navigator.standalone === true) document.documentElement.classList.add('ios');
 const calmNow = () => ['home', 'his', 'sum', 'lib', 'set', 'det'].includes(cur().v) && !$('dlg').open && !$('drw').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && !drag && !moving;
