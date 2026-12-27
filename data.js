@@ -167,7 +167,7 @@ const INFO = {
 "reverse-grip-bench-press": ["Upper chest and triceps", "The underhand grip tucks the elbows, which leans on the upper chest and triceps. Hold the bar firmly and use a spotter."],
 "bench-press": ["Whole chest", "Mostly the middle chest, plus triceps and front shoulders. The best chest lift for heavy weight."],
 "dumbbell-press": ["Whole chest", "Like the bench press, with a deeper stretch at the bottom, and each side works on its own."],
-"pec-deck": ["Chest only", "Isolates the chest with steady tension. Triceps do almost nothing."],
+"pec-deck": ["Chest only", "Isolates the chest with steady tension. Think about pulling your biceps toward each other, not about pushing with your hands. Triceps do almost nothing."],
 "cable-fly": ["Chest only", "Steady tension through the whole move, also when the hands meet. Triceps hardly work."],
 "machine-chest-press": ["Whole chest", "Middle chest with a fixed path. Easy to push close to failure."],
 "push-up": ["Whole chest", "Chest, triceps and front shoulders, and the abs hold the body straight."],
