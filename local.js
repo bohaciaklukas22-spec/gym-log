@@ -37,11 +37,12 @@
   window.LOCAL = {
     phone, standalone: navigator.standalone === true || matchMedia('(display-mode: standalone)').matches,
     pic: id => urls[id] || '',
-    async photos(ids) { const o = {}; for (const i of ids) if (blobs[i]) o[i] = await b64(blobs[i]); return o; },
+    async photos(ids) { await LOCAL.pics; const o = {}; for (const i of ids) if (blobs[i]) o[i] = await b64(blobs[i]); return o; },
     restore(docs, photos) { return tx('readwrite', (d, s) => { for (const [p, v] of docs) d.put(v, PRE + p); for (const [i, b] of photos) s.put(b, i); }); }
   };
   const start = () => { const s = document.createElement('script'); s.src = 'app.js'; document.body.append(s); };
-  all('blobs').then(o => { for (const i in o) show(i, o[i]); }).catch(() => { good = false; }).finally(start);
+  open().catch(() => { good = false; }).finally(start);
+  LOCAL.pics = all('blobs').then(o => { for (const i in o) if (!urls[i]) show(i, o[i]); document.dispatchEvent(new Event('pics')); }).catch(() => {}); // photos come later, the start does not wait for them
   navigator.storage?.persist?.().catch(() => {});
   /* a new version downloads in the background and then tells the app, which restarts itself at a safe moment */
   if ('serviceWorker' in navigator) {

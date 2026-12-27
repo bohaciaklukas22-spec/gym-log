@@ -73,6 +73,7 @@ function take(c, snap) {
   const old = D[c], n = {};
   for (const s of snap.docs) { const d = s.data(), k = c + '/' + s.id; if (pend[k] && pend[k].u < d.u) { delete pend[k]; ls.set('pending', pend); } n[s.id] = old[s.id]?.u > d.u ? old[s.id] : legs(c, structuredClone(d), s.id); }
   D[c] = n; overlay(); const first = !sure[c] && !snap.metadata?.fromCache; if (first) sure[c] = 1; if (c === 'x') dipsIn(first); if (first && c === 'w' && F.back) { F.back = 0; if (active() && S.length === 1 && cur().v === 'home') S = [{ v: 'home' }, { v: 'log' }]; }
+  if (hold) { if (Object.keys(NAMES).every(k => sure[k])) unhold(); return; }
   if (first || JSON.stringify(old) !== JSON.stringify(D[c])) soft();
 }
 const soft = () => { if (!/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && !$('dlg').open) render(); };
@@ -83,7 +84,7 @@ async function connect() {
     db = d; base = 'data/users/' + id + '/lists/'; conn = 1;
     for (const c in NAMES) db.collection(base + NAMES[c]).onSnapshot(s => { if (!s.metadata?.fromCache && c === 'w') { clearTimeout(late); say(''); } take(c, s); }, () => { clearTimeout(late); say('Your saved data could not be loaded. Open the app again.'); });
     flushAll();
-  } catch { clearTimeout(late); conn = 2; say('This browser window cannot store data safely. Open the app from your home screen, not in a private window.'); soft(); }
+  } catch { clearTimeout(late); conn = 2; unhold(); say('This browser window cannot store data safely. Open the app from your home screen, not in a private window.'); soft(); }
   claude.use('assets').then(a => { assets = a; if (cur().v === 'sum' || $('drw').open) soft(); }).catch(() => {});
   claude.use('downloads').then(a => { dl = a; if (cur().v === 'set') soft(); }).catch(() => {});
 }
@@ -193,8 +194,19 @@ function shutMenu() {
   const d = $('drw'); if (!d.open || d.dataset.c) return; if (calm.matches) return d.close();
   d.dataset.c = 1; const an = d.animate([{ transform: 'none' }, { transform: 'translateX(-100%)' }], { duration: 220, easing: EASE, fill: 'forwards' }); an.onfinish = () => { d.close(); delete d.dataset.c; an.cancel(); };
 }
+/* the picture of the last screen stays until all saved data is here */
+let hold = !!window.SNAP; const unhold = () => { if (!hold) return; hold = false; const y = scrollY; render(); scrollTo(0, y); };
+if (hold) { setTimeout(unhold, 2000); addEventListener('click', e => { if (hold) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); }
+const snapSave = () => {
+  if (hold) return; const v = cur().v, d = document.documentElement; if (!(v === 'home' && S.length === 1 || v === 'log' && !cur().id) || $('dlg').open || $('drw').open || conn !== 1 || !sure.w) return localStorage.removeItem('gym.snap');
+  const c = $('app').cloneNode(true), q = $('app').querySelectorAll('input,textarea'); c.querySelectorAll('input,textarea').forEach((n, i) => n.tagName === 'TEXTAREA' ? n.textContent = q[i].value : n.setAttribute('value', q[i].value));
+  const h = n => n.innerHTML.replace(/src="blob:[^"]*"/g, ''); const o = { v, at: Date.now(), c: d.className, s: d.getAttribute('style') || '', b: document.body.className, y: Math.round(scrollY), app: h(c), foot: h($('foot')), top: h($('top')) };
+  if (o.app.length + o.foot.length + o.top.length < 3e5) ls.set('snap', o); else localStorage.removeItem('gym.snap'); // room in the phone stays for workouts
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) snapSave(); }); addEventListener('pagehide', snapSave);
+document.addEventListener('pics', () => { if (cur().v !== 'log') soft(); });
 function render() {
-  theme();
+  if (hold) return; theme();
   const c = cur(); if (['log', 'det'].includes(c.v) && !D.w[wid()]) { S = [{ v: 'home' }]; return render(); }
   const main = S.length === 1 && TABS.includes(c.v); $('top').hidden = !main; if (main) topDraw(c.v); if ($('drw').open && !$('drw').dataset.c) $('drw').innerHTML = V.menu();
   $('app').innerHTML = (main ? '<div class="hd"></div>' : '') + '<p id="note" role="status"></p>' + V[c.v](c); $('note').textContent = note;
@@ -370,7 +382,7 @@ const V = {
       return `<section class="card ex${o ? ' now' : ''}"><div class="exh"><button data-a="op" data-x="${x}" aria-expanded="${o}">${e.f && !o ? '<span class="okd" aria-label="Done">✓</span>' : `<i style="background:${C[q.m]}"></i>`}<span><b>${n}</b><span class="dim">${o || !fin ? esc(focusOf(q)) + (o ? '' : '</span><span class="dim">') : ''}${o ? '' : fin ? tk.map(s => (s.w1 ? 'W ' : '') + st(s)).join(', ') : tk.length ? pl(tk.length, 'set') + ' done' : h ? 'Last: ' + h.s.map(st).join(', ') : 'Not started'}</span>${tm ? `<span class="dim ht">${e.f || !w.on ? tm : 'Started ' + tm.split('–')[0]}</span>` : ''}${ssText(w, e)}</span></button>${w.on && !e.f && !tk.length ? `<button class="nt" data-a="chg" data-x="${x}" aria-label="Change or discard ${n}">Change or<br>discard</button>` : ''}<button class="ic" data-a="exm" data-x="${x}" aria-label="Options for ${n}">${I.more}</button></div>
       ${o ? `${h ? `<div id="ch${x}">${chase(e, h.s)}</div>` : ''}${memo(e.x) ? `<button class="memo" data-a="memo" data-v="${esc(e.x)}" aria-label="Edit pinned note">${svg(PIN)}<span>${esc(memo(e.x))}</span></button>` : ''}${wu.length ? cols('Warm-up') + wu.map(row).join('') : ''}${cols('Working')}${ws.map(row).join('')}${e.note ? `<button class="enote" data-a="enote" data-x="${x}" aria-label="Edit note for this workout">${esc(e.note)}</button>` : ''}
       <div class="xfoot"><button data-a="adds" data-x="${x}" data-v="1">${PLUS}Warm-up</button><button data-a="adds" data-x="${x}" data-v="">${PLUS}Working</button><i></i>${ib('lasts', esc(e.x), 'Last workouts with ' + n, svg('<path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/>'))}${ib('go', 'exd', 'Chart and progress of ' + n, svg('<path d="M6 20v-6M12 20V4M18 20v-9" stroke-width="2.500"/>'), `data-id="${esc(e.x)}"`)}${ib('star', esc(e.x), 'Star ' + n, starI(q.show), P(!!q.show, true))}</div>
-      <div class="xdone">${fin ? '' : `<button class="${tk.length < e.s.length ? 'pri' : 'sec'}" data-a="sdn" data-x="${x}"${tk.length < e.s.length ? '' : ' disabled'}>Set done</button>`}<button class="${fin || (tk.length && tk.length === e.s.length) ? 'pri' : 'sec'}" data-a="exd1" data-x="${x}">${fin ? 'Save changes' : 'Exercise done'}</button></div>` : ''}</section>`; })}
+      <div class="xdone">${fin ? '' : `<button class="pri sdg" data-a="sdn" data-x="${x}"${tk.length < e.s.length ? '' : ' disabled'}>Set done</button>`}<button class="pri${fin ? '' : ' exr'}" data-a="exd1" data-x="${x}">${fin ? 'Save changes' : 'Exercise done'}</button></div>` : ''}</section>`; })}
     ${w.ex.some(e => e.off) ? `<h2 style="font-size:16px;padding:6px 6px 0">Discarded today</h2><div class="list">${w.ex.map((e, x) => e.off ? `<button class="row" data-a="offx" data-x="${x}">${dot(EX(e).m)}<span class="g">${esc(EX(e).n)}</span><span style="color:var(--al)">Bring back</span></button>` : '').join('')}</div>` : ''}${all ? '<button class="pri" data-a="fin">Finish workout</button>' : ''}<button class="bad" style="min-height:44px;text-align:center" data-a="delw" data-v="${id}">${w.on ? 'Discard workout' : 'Delete workout'}</button>`;
   },
   rtn() { return hb('Routines', '<button class="pill" data-a="go" data-v="rpm">+ New</button>') + tplList(); },
@@ -1403,7 +1415,7 @@ let wh = 0; document.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.
 
 /* ===== backup and restore, phone version ===== */
 const backupInfo = () => { const t = ls.get('backup', 0); return t ? 'Last: ' + when(t) : 'Not saved yet'; };
-const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-27-fc9e74</span></span>${I.chev}</button></div>`;
+const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-27-cee00e</span></span>${I.chev}</button></div>`;
 /* the app restarts itself for a new version, never while something is being typed or edited */
 if (navigator.standalone === true) document.documentElement.classList.add('ios');
 const calmNow = () => ['home', 'his', 'sum', 'lib', 'set', 'det'].includes(cur().v) && !$('dlg').open && !$('drw').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && !drag && !moving;
@@ -1453,7 +1465,7 @@ Object.assign(A, {
 document.addEventListener('change', async e => {
   const t = e.target; if (t.id !== 'rst' || !t.files[0]) return; const file = t.files[0]; t.value = ''; t.blur();
   if (!['w', 'b', 'x', 't', 's'].every(can)) return;
-  let r; try { r = readBackup(JSON.parse(await file.text())); } catch { toast('This is not a Gym log backup.'); return; }
+  let r; try { await LOCAL.pics; r = readBackup(JSON.parse(await file.text())); } catch { toast('This is not a Gym log backup.'); return; }
   const n = c => r.docs.filter(d => d[0] === c).length; if (!r.docs.length) { toast('Everything from this backup is already here.'); return; }
   ask('Restore this backup?', `It adds ${pl(n('w'), 'workout')}, ${pl(n('b'), 'body entry').replace('entrys', 'entries')} and ${pl(r.photos.length, 'photo')}${n('s') ? ', and brings your settings and goals' : ''}. Nothing you already have here is deleted.`, [['Restore', async () => {
     try { await LOCAL.restore(r.docs.map(([c, i, d]) => [NAMES[c] + '/' + i, d]), r.photos); for (const [c, i] of r.docs) delete pend[c + '/' + i]; ls.set('pending', pend); ls.set('nav', null); location.reload(); }

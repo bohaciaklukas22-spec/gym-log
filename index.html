@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Gym log</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self';img-src 'self' blob: data:;style-src 'self' 'unsafe-inline';object-src 'none';base-uri 'none';form-action 'none'">
-<meta name="robots" content="noindex"><meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gym log"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="format-detection" content="telephone=no">
+<link rel="preload" href="app.js" as="script"><meta name="robots" content="noindex"><meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Gym log"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
 <style>
 @font-face{font-family:Inter;font-weight:100 900;font-display:swap;src:url(inter-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+20A0-20C0}
@@ -146,7 +146,7 @@ claude-share:not([hidden]){display:block}
 /* workout at a glance */
 .duo{display:grid;grid-template-columns:1fr 1fr;margin:4px 0 14px}.duo svg{width:100%;height:230px}.wnum{display:grid;grid-auto-flow:column;grid-auto-columns:auto;justify-content:space-between;gap:8px;text-align:center}.wnum b{display:block;font-size:21px;letter-spacing:-.4px;white-space:nowrap}.wrec{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}.wrec>b{color:var(--c9be22d)}.wrec>div{display:flex;justify-content:space-between;gap:12px;margin-top:6px}.wrec>div b{white-space:nowrap}
 .fold{border-top:1px solid var(--line);margin:14px -14px -16px;padding:0 14px}.fold>button{display:flex;align-items:center;gap:10px;width:100%;min-height:56px}.fold>button .g{flex:1;text-align:left}.fold>button .chev{transition:transform .2s;transform:rotate(90deg)}.fold>button[aria-expanded=true] .chev{transform:rotate(-90deg)}.fold>button[aria-expanded=true]{margin-bottom:4px}.fold>.xl:last-child{padding-bottom:16px}.hw .fold{margin-bottom:0}.bigz .wnum b{font-size:19px}
-.xdone{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;padding:4px 12px 14px}.xdone button{padding:0 8px}.xdone [disabled]{opacity:.4;cursor:default}
+.xdone{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;padding:4px 12px 14px}.xdone button{padding:0 8px}.xdone .sdg{background:#9be22d;color:#0a0a0b}.xdone .exr{background:#d3222a;color:#fff}.lin .xdone .sdg{background:#2f8049;color:#fff}.lin .xdone .exr{background:#b5342a}.xdone [disabled]{opacity:.4;cursor:default}
 /* phone version */
 .inst{border-color:var(--cffd23f)!important}.inst p{margin-top:6px}input#rst{position:absolute;opacity:0;width:1px;height:1px}label.row{position:relative}label.row:focus-within{outline:2px solid var(--cffffff)}
 /* iPhone blurs the strip under the status bar, so titles start a bit lower in the installed app */
@@ -227,6 +227,7 @@ dialog[open],dialog[open]::backdrop,#toast:not([hidden]),#drw[open],#drw[open]::
 <div id="toast" role="status" hidden></div>
 <dialog id="dlg"></dialog>
 <dialog id="drw" tabindex="-1" aria-label="Menu"></dialog>
+<script src="first.js"></script>
 <script src="data.js"></script>
 <script src="local.js"></script>
 </body></html>
