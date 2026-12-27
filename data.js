@@ -23,7 +23,7 @@ const LIB = [
 ["Straight-arm pulldown", "Back", "Lats", [], 1],
 ["Chin-up", "Back", "Lats", ["Biceps"], 0],
 ["Close-grip pulldown", "Back", "Lats", ["Biceps"], 0],
-["Machine pulldown", "Back", "Lats", ["Biceps"], 1],
+["Vertical traction", "Back", "Lats", ["Biceps"], 1, "machine-pulldown"], // renamed, the id stays so logged sets are kept
 ["One-arm pulldown", "Back", "Lats", ["Biceps"], 0],
 ["Barbell row", "Back", "Upper back", ["Biceps", "Traps"], 1],
 ["Chest-supported row", "Back", "Upper back", ["Biceps", "Traps"], 1],
@@ -185,7 +185,7 @@ const INFO = {
 "chest-supported-row": ["Middle back", "The bench holds you, so the middle back works without tiring the lower back."],
 "seated-cable-row": ["Middle back and lats", "Elbows close to the body lean on the lats, elbows wide on the middle back and rear shoulders."],
 "chest-supported-t-bar-row": ["Middle back", "You lie on the pad and pull the bar up to your chest. The pad holds you, so the lower back rests."],
-"machine-pulldown": ["Lats", "Sit with your thighs under the roller and pull the handles down. The path is fixed, so it is easier to keep steady than a cable."],
+"machine-pulldown": ["Lats", "A pulldown machine. Sit down, hold the handles above your head and pull them down. The path is fixed, so it is easier to keep steady than a cable."],
 "t-bar-row": ["Back thickness", "Heavy work for the middle back and lats."],
 "one-arm-dumbbell-row": ["Lats, one side", "Pull the elbow toward the hip for the lats, higher and wider for the middle back."],
 "machine-row": ["Middle back", "Middle back with a fixed path and little lower back work."],
