@@ -50,6 +50,7 @@
     sw.addEventListener('controllerchange', () => { if (had) { LOCAL.ready = true; document.dispatchEvent(new Event('newversion')); } had = true; });
     sw.register('sw.js', { updateViaCache: 'none' }).then(() => { asked = Date.now(); return look(); }).catch(() => {});
     document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - asked > 6e4) { asked = Date.now(); look(); } });
-    LOCAL.check = async () => { const r = await sw.getRegistration(); if (!r) throw 0; await r.update(); return !!(r.installing || r.waiting || LOCAL.ready); };
+    LOCAL.check = async () => { const r = await sw.getRegistration(); if (!r) throw 0; await r.update(); if (await LOCAL.stale()) LOCAL.ready = true; return !!(r.installing || r.waiting || LOCAL.ready); };
+    LOCAL.stale = async () => { const k = (await caches.keys()).filter(n => n.startsWith('gym-log-')); return k.length > 0 && !k.includes('gym-log-' + LOCAL.v); };
   }
 })();

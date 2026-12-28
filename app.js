@@ -878,7 +878,7 @@ function advice(R, t) {
   const stuck = R.ex.filter(e => e.same && !e.hv && e.k !== 'down').slice(0, 4); if (stuck.length) add('flat', stuck.map(e => e.n).join(', ') + (stuck.length > 1 ? ' are stuck' : ' is stuck'), 'No progress in the last three workouts or more. Open the exercise for options: go lighter and build back up, change the sets, or swap it for a while.', stuck.length > 1 ? '' : stuck[0].x);
   for (const e of R.ex.filter(e => e.hv && !e.far).slice(0, 2)) add('up', e.n + ': more weight', `Up from ${f(e.y.k, 2)} to ${f(e.z.k, 2)} kg. Stay at ${f(e.z.k, 2)} kg until you reach ${pl(e.y.r, 'rep')} again.`, e.x);
   for (const e of R.ex.filter(e => e.k === 'up' && !e.hv && e.high && e.z.k).slice(0, 2)) add('up', 'Go heavier on ' + e.n, `All sets reached ${rngOf(e.x)[1]} reps. Try ${f(e.z.k + stepK(e.x, e.z.k), 2)} kg.`, e.x);
-  const none = Object.keys(C).filter(m => !R.sets[m]), direct = none.filter(m => !R.side[m]), only = none.filter(m => R.side[m]);
+  const none = Object.keys(C).filter(m => !R.sets[m] && !isOpt(m)), direct = none.filter(m => !R.side[m]), only = none.filter(m => R.side[m]);
   if (direct.length) { const l = direct.slice(0, 3).map(tip).filter(Boolean).map(nm); add('miss', (R.live && t === 'w' ? 'Still missing this week: ' : 'Not trained: ') + direct.join(', '), 'Add 3 to 4 sets a week for each, a few muscles at a time.' + (l.length ? ' Try ' + l.join(', ') + '.' : '')); }
   if (only.length && !(R.live && t === 'w')) add('miss', 'Only worked as secondary: ' + only.join(', '), 'They had no sets of their own. Add 2 to 3 direct sets if you want them to grow.');
   if (!(R.live && t === 'w') && !R.ws.some(w => easyAt(w.start))) {
@@ -1421,14 +1421,16 @@ let wh = 0; document.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.
 
 /* ===== backup and restore, phone version ===== */
 const backupInfo = () => { const t = ls.get('backup', 0); return t ? 'Last: ' + when(t) : 'Not saved yet'; };
-const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-28-d6c56a</span></span>${I.chev}</button></div>`;
+const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-28-540c50</span></span>${I.chev}</button></div>`;
 /* the app restarts itself for a new version, never while something is being typed or edited */
 if (navigator.standalone === true) document.documentElement.classList.add('ios');
+LOCAL.v = '2026-12-28-540c50';
 const calmNow = () => ['home', 'his', 'sum', 'lib', 'set', 'det'].includes(cur().v) && !$('dlg').open && !$('drw').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && !drag && !moving;
 const restart = () => { ls.set('updated', 1); location.reload(); };
 let woke = Date.now(); const maybe = () => { if (LOCAL.ready && calmNow()) restart(); };
 document.addEventListener('newversion', () => { if (Date.now() - woke < 3e4) maybe(); if (cur().v === 'set') soft(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { woke = Date.now(); maybe(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { woke = Date.now(); maybe(); LOCAL.stale?.().then(q => { if (q) { LOCAL.ready = true; maybe(); } }); } });
+LOCAL.stale?.().then(q => { if (q) { LOCAL.ready = true; maybe(); } });
 if (ls.get('updated', 0)) { ls.set('updated', 0); setTimeout(() => toast('Updated to the newest version.'), 700); }
 const instCard = () => LOCAL.phone && !LOCAL.standalone ? `<section class="card inst"><h2>Put the app on your home screen</h2><p class="dim">In Safari tap Share (it can be under ⋯), then Add to Home Screen, and open it from the new icon.</p><p><b>Do this before you log anything.</b> The icon keeps its own data, so workouts logged here in Safari do not show there.</p></section>` : '';
 const SAFE = /^[\w-]{1,60}$/, isN = (n, lo, hi) => typeof n === 'number' && n >= lo && n <= hi, okR = q => Array.isArray(q) && isN(q[0], 1, 29) && isN(q[1], q[0] + 1, 30);
@@ -1455,7 +1457,7 @@ function readBackup(o) {
 Object.assign(A, {
   async upd() {
     if (LOCAL.ready) return restart(); if (!navigator.onLine) return toast('Connect to the internet to check.'); toast('Checking…');
-    try { if (!await LOCAL.check()) return toast('You have the newest version.'); toast('Downloading the new version…'); const t = Date.now(), w = setInterval(() => { if (LOCAL.ready) { clearInterval(w); restart(); } else if (Date.now() - t > 6e4) { clearInterval(w); toast('The download is slow. Try again later.'); } }, 300); }
+    try { if (!await LOCAL.check()) return toast('You have the newest version.'); toast('Downloading the new version…'); const t = Date.now(), w = setInterval(() => { LOCAL.stale().then(q => { if (q) LOCAL.ready = true; }).catch(() => {}); if (LOCAL.ready) { clearInterval(w); restart(); } else if (Date.now() - t > 6e4) { clearInterval(w); toast('The download is slow. Try again later.'); } }, 300); }
     catch { toast('The check did not work. Try again later.'); }
   },
   async bkup() {
