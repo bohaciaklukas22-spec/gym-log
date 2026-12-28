@@ -731,19 +731,33 @@ function ordOf() {
 }
 const stepsOf = o => { const T = new Map(tpls().map(t => [t.id, t])); return o.l.map(s => { const t = s.r.map(i => T.get(i)).filter(Boolean); return { k: s.k, t, p: [...new Set(t.flatMap(partsT))] }; }); };
 const doneW = () => past().map(q => q[1]).filter(w => !w.on), endW = w => w.end || w.start;
-function ordAt(o) { // where a new order starts: after the workout that looks most like the last one
-  const L = stepsOf(o).filter(s => s.p.length), w = doneW()[0]; if (!L.length) return null; if (!w) return { k: L[0].k, t: 0 };
-  const P = partsW(w), hit = s => s.p.filter(p => P.includes(p)).length, b = Math.max(...L.map(hit)), i = b ? L.findIndex(s => hit(s) === b) : -1; return { k: L[(i + 1) % L.length].k, t: endW(w) };
+const dayN = t => dnum(iso(t)), hasP = (P, p) => P.includes(p) || p === 'Back' && P.some(x => ptM(x) === 'Back');
+const agoP = (p, l, t) => { const w = l.find(w => hasP(partsW(w), p)); return w ? dayN(t) - dayN(w.start) : 1e9; }; // days since a part was trained
+function ordAt(o, max = Infinity) { // where a new order starts: the last week of workouts is laid over the order, so nothing trained just now comes again
+  const L = stepsOf(o).filter(s => s.p.length), l = doneW().filter(w => endW(w) <= max), w = l[0]; if (!L.length) return null; if (!w) return { k: L[0].k, t: 0 };
+  const P = partsW(w), hit = s => s.p.filter(p => P.includes(p)).length, b = Math.max(...L.map(hit)), i0 = ((b ? L.findIndex(s => hit(s) === b) : -1) + 1) % L.length;
+  const now = Date.now(), h = l.filter((w, i) => !i || i < L.length && now - w.start < 7 * 864e5).reverse(), next = now + (iso(w.start) === iso() ? 864e5 : 0); let best = null;
+  for (let i = 0; i < L.length; i++) {
+    const q = walkO(L, i, {}); for (const w of h) q.did(partsW(w));
+    for (const k in q.d) { q.d[k] = q.d[k].filter(p => agoP(p, l, now) <= 3); if (!q.d[k].length) delete q.d[k]; }
+    const lf = q.left(q.i), v = [lf.filter(p => agoP(p, l, next) <= 1).length / lf.length, Object.values(q.d).flat().length, q.i === i0 ? 0 : 1], c = best && v.map((x, z) => x - best.v[z]).find(x => x);
+    if (!best || c < 0) best = { v, k: L[q.i].k, d: q.d };
+  }
+  return { k: best.k, d: best.d, t: endW(w) };
 }
-function ordWalk(o) { // the workout on turn and what is already done of the ones after it
-  const L = stepsOf(o).filter(s => s.p.length), at = o.at || ordAt(o); if (!L.length) return null;
-  const q = { L, i: Math.max(0, L.findIndex(s => s.k === at.k)), d: structuredClone(at.d || {}) }; q.left = j => L[j].p.filter(p => !q.d[L[j].k]?.includes(p));
+function walkO(L, i, d) {
+  const q = { L, i, d }; q.left = j => L[j].p.filter(p => !q.d[L[j].k]?.includes(p));
   q.on = () => { for (let z = 0; z <= L.length && !q.left(q.i).length; z++) { delete q.d[L[q.i].k]; q.i = (q.i + 1) % L.length; } };
   q.did = P => { // every part counts for the nearest workout that still waits for it, so another order or a swap leaves exactly the rest
     for (const p of P) { const hit = f => { for (let z = 0; z < L.length; z++) { const j = (q.i + z) % L.length, x = q.left(j).find(f); if (x) { (q.d[L[j].k] ??= []).push(x); return true; } } }; hit(x => x === p) || ptM(p) === 'Back' && hit(x => ptM(x) === 'Back'); }
     q.on();
   };
-  q.on(); for (const w of doneW().reverse()) if (endW(w) > at.t) q.did(partsW(w));
+  q.on(); return q;
+}
+function ordWalk(o) { // the workout on turn and what is already done of the ones after it
+  const L = stepsOf(o).filter(s => s.p.length); if (!L.length) return null; const at = o.at && !o.at.auto ? o.at : ordAt(o, o.at?.t);
+  const q = walkO(L, Math.max(0, L.findIndex(s => s.k === at.k)), structuredClone(at.d || {}));
+  for (const w of doneW().reverse()) if (endW(w) > at.t) q.did(partsW(w));
   return q;
 }
 function ordTurn(q) { // what is trained on this turn: a whole workout, or what was left; one left part joins the next whole workout
@@ -760,7 +774,9 @@ function nextOrd() {
 }
 function ordPut(l, x) { // a changed order goes on from the workout that was on turn
   if (!can('s') || !can('t')) return false; const o = ordOf(), n = { l, x }, late = o?.at && (!o.at.auto || doneW().some(w => endW(w) > o.at.t)), q = late && ordWalk(o), ks = l.map(s => s.k), k = q && q.L.map((_, z) => q.L[(q.i + z) % q.L.length].k).find(k => ks.includes(k));
-  const at = k ? { k, t: Date.now(), d: Object.fromEntries(Object.entries(q.d).filter(e => ks.includes(e[0]))) } : { ...(ordAt(n) || { k: '', t: 0 }), auto: true }; put('s', 'main', { ...cfg(), ord: { ...n, at } }); return true;
+  const d = k && Object.fromEntries(Object.entries(q.d).filter(e => ks.includes(e[0])));
+  if (k) { const old = stepsOf(o).flatMap(s => s.p.map(ptM)), dn = doneW(), seen = []; for (const s of stepsOf(n)) for (const p of s.p) if (!old.includes(ptM(p)) && !seen.includes(p) && agoP(p, dn, Date.now()) <= 3) { seen.push(p); (d[s.k] ??= []).push(p); } } // a part new in the plan that was trained in the last days is done for this round
+  const at = k ? { k, t: Date.now(), d } : { ...(ordAt(n) || { k: '', t: 0 }), auto: true }; put('s', 'main', { ...cfg(), ord: { ...n, at } }); return true;
 }
 const nthD = n => n === 1 ? 'Every day' : `Every ${n === 2 ? '2nd' : n === 3 ? '3rd' : n + 'th'} day`;
 const partDots = l => l.map(p => `<span class="dym">${dot(ptM(p))}${ptN(p)}</span>`).join('');
@@ -1421,10 +1437,10 @@ let wh = 0; document.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.
 
 /* ===== backup and restore, phone version ===== */
 const backupInfo = () => { const t = ls.get('backup', 0); return t ? 'Last: ' + when(t) : 'Not saved yet'; };
-const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-28-540c50</span></span>${I.chev}</button></div>`;
+const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-28-51cd09</span></span>${I.chev}</button></div>`;
 /* the app restarts itself for a new version, never while something is being typed or edited */
 if (navigator.standalone === true) document.documentElement.classList.add('ios');
-LOCAL.v = '2026-12-28-540c50';
+LOCAL.v = '2026-12-28-51cd09';
 const calmNow = () => ['home', 'his', 'sum', 'lib', 'set', 'det'].includes(cur().v) && !$('dlg').open && !$('drw').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && !drag && !moving;
 const restart = () => { ls.set('updated', 1); location.reload(); };
 let woke = Date.now(); const maybe = () => { if (LOCAL.ready && calmNow()) restart(); };
