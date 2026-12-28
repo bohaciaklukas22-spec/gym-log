@@ -314,22 +314,23 @@ const V = {
   goals() {
     const g = goals(), n = thisWeek().length, c = streak(g.wk), b = bwGoal(), ms = Object.keys(C).filter(m => g.mus[m]), xs = Object.keys(g.ex);
     return hb('Goals') + `<div class="list">${stp('Workouts a week', g.wk, 'gwk', '')}<div class="row" style="gap:12px">${ticks(n, g.wk)}<b>${n}/${g.wk}</b></div>${c ? `<div class="row dim" style="min-height:44px">Goal met ${pl(c, 'week')}${c > 1 ? ' in a row' : ''}</div>` : ''}</div>
-    <div class="list"><button class="row" data-a="go" data-v="plan"><span class="g"><b>Training plan</b><span class="dim">${groups().length ? groups().map(gName).join(' → ') : 'Your workouts in order'}</span></span>${I.chev}</button></div>
+    <div class="list"><button class="row" data-a="go" data-v="plan"><span class="g"><b>Training plan</b><span class="dim">${ordOf() ? stepsOf(ordOf()).filter(s => s.p.length).map(s => pList(s.p)).join(' → ') : 'Your routines in order'}</span></span>${I.chev}</button></div>
     <h2 style="padding:4px 6px 0">Muscles each week</h2><div class="list">${ms.map(m => { const q = g.mus[m], t = timesOf(m), z = setsOf(m), ok = (!q.n || t >= q.n) && (!q.s || z >= q.s); return `<button class="row" data-a="gmus" data-v="${m}">${dot(m)}<span class="g"><b>${m}</b><span class="dim">${[q.n && `${t} of ${pl(q.n, 'time')}`, q.s && `${z} of ${pl(q.s, 'set')}`].filter(Boolean).join(', ')}</span></span>${ok ? '<span class="okd">✓</span>' : ''}${I.chev}</button>`; }).join('')}<button class="row add2" data-a="go" data-v="gpm">+ Add muscle goal</button></div>
     <h2 style="padding:4px 6px 0">Exercises</h2><div class="list">${xs.map(x => { const q = exGoal(x), e = EX({ x, n: exName(x) }); return `<button class="row" data-a="gex" data-v="${esc(x)}">${dot(e.m)}<span class="g"><b>${esc(e.n)}</b><span class="dim">Goal ${goalText(q.g)}${q.done ? ', reached' : ', ' + q.left}</span>${line1(q.done ? 1 : q.p, q.done)}</span>${q.done ? '<span class="okd">✓</span>' : ''}${I.chev}</button>`; }).join('')}<button class="row add2" data-a="go" data-v="gpx">+ Add exercise goal</button></div>
     <h2 style="padding:4px 6px 0">Body weight</h2><div class="list">${g.bw ? `<button class="row" data-a="gbw"><span class="g"><b>${f(g.bw.k)} kg</b><span class="dim">${b.now == null ? 'Log your weight in Summary, Body' : b.done ? 'Reached, now ' + f(b.now) + ' kg' : 'Now ' + f(b.now) + ' kg'}</span>${line1(b.p, b.done)}</span>${b.done ? '<span class="okd">✓</span>' : ''}${I.chev}</button>` : '<button class="row add2" data-a="gbw">+ Add body weight goal</button>'}</div>`;
   },
-  plan() { // workouts in the order they are trained; Train next follows it
-    const G = groups();
-    if (!G.length) return hb('Training plan') + planEmpty('Put your workouts in order and say how often you want each. Train next follows it.');
-    return hb('Training plan') + `<h2 class="sth">My workouts<span class="dim">in this order</span></h2>` + planRows(G, nextGroup()) + `<div class="list"><button class="row" data-a="go" data-v="psum"><span class="g"><b>Plan summary</b><span class="dim">What you train too little by this plan</span></span>${I.chev}</button></div>`;
+  plan() { // the routines in order; Train next follows it
+    const o = ordOf(); if (!o) return hb('Training plan') + planEmpty('Put your routines in the order you train them. Train next follows it.');
+    return hb('Training plan') + '<p class="dim" style="padding:0 6px">Your routines in the order you train them. After the last one it starts again.</p>' + ordRows(o) + `<div class="list"><button class="row" data-a="go" data-v="psum"><span class="g"><b>Plan summary</b><span class="dim">What you train too little by this plan</span></span>${I.chev}</button></div>`;
   },
-  grp(c) { // one workout of the plan: muscles, their exercises and sets
-    const G = groups(), g = G[c.id]; if (!g) return hb('Workout');
-    const exs = (m, s, t) => { const n = g.x.filter(e => EX(e).m === m && (s == null || bSide(e.x) === s)).reduce((a, e) => a + e.s, 0); return `<h2 class="sth">${t}<span class="dim">${n ? pl(n, 'set') : ''}</span></h2><div class="list">${g.x.map((e, n) => [e, n]).filter(([e]) => EX(e).m === m && (s == null || bSide(e.x) === s)).map(([e, n]) => { const q = EX(e), nm = esc(q.n); return `<div class="row pls"><div class="plt"><button class="g" data-a="go" data-v="exd" data-id="${esc(e.x)}"><b>${nm}</b>${foc(e.x)}</button><button class="ic" data-a="gx" data-x="${n}" aria-label="Remove ${nm}">${I.x}</button></div><div class="two2">${[['Warm-up', 'w', preOf(e.x).w, 0, 5], ['Working', 'n', e.s, 1, 10]].map(([l, k, v, lo, hi]) => `<div><span class="dim">${l}</span><button class="ic" data-a="gset" data-v="-1" data-k="${k}" data-x="${n}" aria-label="Fewer ${l.toLowerCase()} sets of ${nm}"${v <= lo ? ' disabled' : ''}>−</button><b class="ns">${v || 'Off'}</b><button class="ic" data-a="gset" data-v="1" data-k="${k}" data-x="${n}" aria-label="More ${l.toLowerCase()} sets of ${nm}"${v >= hi ? ' disabled' : ''}>+</button></div>`).join('')}</div></div>`; }).join('') || '<div class="row dim">You pick the exercise in the workout.</div>'}<button class="row add2" data-a="gadd" data-v="${m}"${BS[s] ? ` data-p="${BS[s][1]}"` : ''}>+ Add exercise</button></div>`; };
-    return hb('Workout ' + (+c.id + 1)) + `${g.m.length ? '' : '<p class="dim" style="padding:0 6px">Add a muscle first.</p>'}${g.m.length ? fqCard(g) : ''}${g.m.map(m => m === 'Back' ? backBox() + (bOn() ? [...'wt', ''].filter(s => s || g.x.some(e => EX(e).m === m && !bSide(e.x))).map(s => exs(m, s, s ? 'Back ' + BS[s][0] : 'Back, every time')).join('') : exs(m, null, m)) : exs(m, null, m)).join('')}<button class="dash" data-a="gmed">Change muscles</button><button class="sec" data-a="gnext">Train this next</button><button class="bad" style="min-height:44px;text-align:center" data-a="grm">Delete workout</button>`;
+  ost(c) { // the routines of one workout
+    const has = F.os || [], n = ordOf()?.l || [], i = n.findIndex(s => s.k === c.id);
+    return hb('Workout ' + ((i < 0 ? n.length : i) + 1)) + '<p class="dim" style="padding:0 6px">Tap the routines you train together.</p>' + ordPick(has, 'ort', false, c.all) + `<button class="pri" data-a="osv">${i < 0 ? 'Add to plan' : 'Save'}</button>${i < 0 ? '' : '<button class="sec" data-a="onx">Train this next</button><button class="bad" style="min-height:44px;text-align:center" data-a="orm">Delete workout</button>'}`;
   },
-  gmu(c) { const l = F.gm || []; return hb(c.id == null ? 'New workout' : 'Muscles') + `<p class="dim" style="padding:0 6px">Which muscles do you train together? They stay in the order you tap them.</p><div class="list pics">${MS.map(m => { const i = l.indexOf(m); return `<button class="row" data-a="gmt" data-v="${m}" ${P(i >= 0, true)}>${pic(m)}<span class="g">${m}</span>${i >= 0 ? `<b class="num on">${i + 1}</b>` : '<b class="num"></b>'}</button>`; }).join('')}</div><button class="pri" data-a="gmsv">${c.id == null ? 'Add to plan' : 'Save'}</button>`; },
+  oxt(c) { // a small routine on top of the workouts
+    const e = F.ox || { n: 2 };
+    return hb('On top of that') + `<section class="card"><b>How often</b><div class="stp"><button class="ic" data-a="oxn" data-v="-1" aria-label="More often"${e.n < 2 ? ' disabled' : ''}>−</button><b>${nthD(e.n).replace(' day', '')}<small>day</small></b><button class="ic" data-a="oxn" data-v="1" aria-label="Less often"${e.n > 6 ? ' disabled' : ''}>+</button></div><p class="dim" style="text-align:center">Only together with a workout, never alone.</p></section>` + ordPick([e.r], 'oxr', true, c.all) + `<button class="pri" data-a="oxs">Save</button>${c.x == null ? '' : '<button class="bad" style="min-height:44px;text-align:center" data-a="oxd">Remove</button>'}`;
+  },
   pmu(c) { return hb(c.m) + planPart(c.m); },
   gpm() { const g = goals(); return hb('Pick a muscle') + `<div class="list">${Object.keys(C).filter(m => !g.mus[m]).map(m => `<button class="row" data-a="gmus" data-v="${m}">${dot(m)}<span class="g"><b>${m}</b></span>${I.chev}</button>`).join('')}</div>`; },
   gpx(c) {
@@ -355,9 +356,9 @@ const V = {
     <div class="list">${t.ty === 'mus' ? t.mus.map(v => `<div class="row">${dot(sm(v))}<span class="g">${slotL(v)}<span class="dim">You pick the exercise in the workout</span></span></div>`).join('') : t.ex.map((x, y) => { const h = hist(x)[0], sn = t.sx?.[y]?.n || preOf(x).n; return `<div class="wi"><button class="row" data-a="go" data-v="exd" data-id="${esc(x)}" style="padding-right:58px"><span class="g"><b>${esc(EX({ x }).n)}</b>${foc(x)}<span class="dim">${[sn && pl(sn, 'working set'), h && 'Last ' + st(h.s.at(-1))].filter(Boolean).join(', ') || 'Not trained yet'}</span></span></button>${infoB(x)}</div>`; }).join('') || '<p class="dim" style="padding:14px 16px">No exercises yet. Add them with the pencil.</p>'}</div>`;
   },
   tme(c) { // adding exercises to a template: muscle, part, then as many stars as needed
-    const has = F.t?.ex || [], cnt = t => { const n = has.filter(x => t(EX({ x }))).length; return n ? `<span class="dim">${n} in this ${F.t?.g != null ? 'workout' : 'routine'}</span>` : ''; };
+    const has = F.t?.ex || [], cnt = t => { const n = has.filter(x => t(EX({ x }))).length; return n ? `<span class="dim">${n} in this routine</span>` : ''; };
     if (c.m && stepOf(c.m, c.p) === 'part') return hb(c.m) + partList(c.m, 'tme', p => cnt(e => e.m === c.m && e.p === p)) + '<button class="pri" data-a="tdone">Done</button>';
-    if (c.m) { const all = inSlot(c.m, c.p), l = all.filter(e => e.show || c.all || has.includes(e.id)); return hb(partT(c.m, c.p)) + `<p class="dim" style="padding:0 4px">Tap the exercises you want in this ${F.t?.g != null ? 'workout' : 'routine'}.</p><div class="stack">${l.map(e => `<div class="wi st"><button class="big" style="min-height:72px" data-a="te" data-v="${e.id}" ${P(has.includes(e.id), true)}><span class="g">${esc(e.n)}${foc(e.id)}${lastSet(e.id)}</span><span class="addp${has.includes(e.id) ? ' on' : ''}">${has.includes(e.id) ? '✓ Added' : '+ Add'}</span></button>${infoB(e.id)}</div>`).join('')}</div>${all.length > l.length || c.all ? `<button class="sec" data-a="pall">${c.all ? 'Show fewer' : 'Show all ' + all.length}</button>` : ''}<button class="pri" data-a="tdone">Done</button>`; }
+    if (c.m) { const all = inSlot(c.m, c.p), l = all.filter(e => e.show || c.all || has.includes(e.id)); return hb(partT(c.m, c.p)) + `<p class="dim" style="padding:0 4px">Tap the exercises you want in this routine.</p><div class="stack">${l.map(e => `<div class="wi st"><button class="big" style="min-height:72px" data-a="te" data-v="${e.id}" ${P(has.includes(e.id), true)}><span class="g">${esc(e.n)}${foc(e.id)}${lastSet(e.id)}</span><span class="addp${has.includes(e.id) ? ' on' : ''}">${has.includes(e.id) ? '✓ Added' : '+ Add'}</span></button>${infoB(e.id)}</div>`).join('')}</div>${all.length > l.length || c.all ? `<button class="sec" data-a="pall">${c.all ? 'Show fewer' : 'Show all ' + all.length}</button>` : ''}<button class="pri" data-a="tdone">Done</button>`; }
     return hb('Add exercise') + `<div class="list pics">${MS.map(m => `<button class="row" data-a="go" data-v="tme" data-m="${m}">${pic(m)}<span class="g">${m}${cnt(e => e.m === m)}</span>${I.chev}</button>`).join('')}</div>`;
   },
   tmg(c) { // adding a muscle to a template looks like picking one in New workout
@@ -400,7 +401,7 @@ const V = {
     const p = past(), l = MS.map(m => [m, p.find(([, w]) => w.ex.some(e => EX(e).m === m && work(e).length))]).sort((a, b) => (a[1]?.[1].start ?? Infinity) - (b[1]?.[1].start ?? Infinity)), y = new Date().getFullYear(), ok = sure.w || conn === 2;
     return hb('Last trained') + `<div class="list pics">${l.map(([m, q]) => q ? `<button class="row" data-a="go" data-v="det" data-id="${q[0]}">${pic(m)}<span class="g">${m}<span class="dim">${cap(when(q[1].start))}</span></span><b class="ldt">${day(q[1].start, { weekday: 'short', day: 'numeric', month: 'short', ...(new Date(q[1].start).getFullYear() === y ? {} : { year: 'numeric' }) })}</b>${I.chev}</button>` : `<div class="row">${pic(m)}<span class="g">${m}<span class="dim">${ok ? 'Not trained yet' : 'Loading…'}</span></span></div>`).join('')}</div>`;
   },
-  psum() { const G = groups(); return hb('Plan summary') + (G.length ? calSum(G) : planEmpty('Put your workouts in order and say how often you want each.')); },
+  psum() { const G = groups(); return hb('Plan summary') + (G.length ? calSum(G) : planEmpty('Put your routines in the order you train them.')); },
   his(c) { // the tab: a month to look through and every workout below it; with a day: only its workouts
     if (!c.d) {
       const p = past(), now = new Date(), a = new Date(now.getFullYear(), now.getMonth() - (F.hm || 0), 1, 12), y = a.getFullYear(), m = a.getMonth(), end = +new Date(y, m + 1, 1), on = {}, seenM = new Set, old = p.length && p.at(-1)[1].start < +new Date(y, m, 1), btn = (v, l, off, x = '') => `<button class="ic" data-a="hmon" data-v="${v}" aria-label="${l}"${x}${off ? ' disabled' : ''}>${I.back}</button>`;
@@ -430,7 +431,7 @@ const V = {
   menu() {
     const w = active(), row = (l, sub, a) => `<button class="row" ${a}><span class="g"><b>${l}</b><span class="dim">${sub}</span></span>${I.chev}</button>`, group = (t, l) => `<h2>${t}</h2><div class="list">${l}</div>`, jump = (l, sub, v, t = '') => row(l, sub, `data-a="jump" data-v="${v}" data-t="${t}"`);
     return `<div class="hd b">${avatar('lg')}<span class="dim" style="flex:1">${pl(past().length, 'workout')} logged</span><button class="ic" data-a="mx" aria-label="Close menu">${I.x}</button></div>${assets ? `<label class="sec">${cfg().av ? 'Change photo' : 'Add your photo'}<input type="file" id="av" accept="image/*" aria-label="Choose a profile photo"></label>` : ''}${cfg().av ? '<button class="bad" style="min-height:44px;text-align:center" data-a="avdel">Remove photo</button>' : ''}
-    ${group('Training', row('New workout', 'Pick a muscle and an exercise', 'data-a="plus"') + row('Routines', 'Exercises you train together', 'data-a="go" data-v="rtn"') + row('Training plan', 'Workouts, exercises and sets', 'data-a="go" data-v="plan"') + row('Last trained', 'When you last trained each muscle', 'data-a="go" data-v="lst"') + jump('Library', 'All exercises, add your own', 'lib'))}
+    ${group('Training', row('New workout', 'Pick a muscle and an exercise', 'data-a="plus"') + row('Routines', 'Exercises you train together', 'data-a="go" data-v="rtn"') + row('Training plan', 'Your routines in order', 'data-a="go" data-v="plan"') + row('Last trained', 'When you last trained each muscle', 'data-a="go" data-v="lst"') + jump('Library', 'All exercises, add your own', 'lib'))}
     ${group('Results', jump('Last 7 days', 'Sets for each muscle', 'sum', 'w') + jump('Recommended sets', 'How many working sets per muscle', 'sum', 'w') + row('Goals', 'Workouts, muscles, weights', 'data-a="go" data-v="goals"') + jump('Report', 'What improved and what to do next', 'sum', 'r') + jump('Full year', 'Workout calendar and statistics', 'sum', 'y') + jump('Weight and photos', 'Log and compare', 'sum', 'b') + jump('History', 'Calendar and all workouts', 'his'))}
     <h2>App</h2><div class="list">${row('Assistant', 'Tell it what to log', 'data-a="chat"')}${row('Settings', 'Color, rest time, backup', 'data-a="go" data-v="set"')}<claude-share hidden><button class="row"><span class="g"><b>Share app</b><span class="dim">Choose who can open the link</span></span>${I.chev}</button></claude-share></div>`;
   },
@@ -612,7 +613,7 @@ function nextUp() { // the workout that is ready soonest; when more are ready, t
   return { ms: Object.keys(mus(b.w)).filter(m => (l.find(q => q.m === m)?.d ?? 0) <= b.d), w: b.w, d: b.d };
 }
 function nextCard() {
-  if (active()) return ''; const np = nextGroup(); if (np) return `<button class="card nx" data-a="tnext">${dots(np.ms.slice(0, 4))}<span class="g"><span class="dim">${np.k === iso() ? 'Train today' : 'Train next, ' + dayTxt(np.k)}</span><b>${mList(bName(np.ms, np.bs))}</b><span class="dim">${np.moved ? `You trained ${mList(np.moved).toLowerCase()} today, so the plan moved<br>` : np.mix ? 'Left over from your last workouts<br>' : np.add ? cap(mList(np.add)) + ' left from last time<br>' : ''}${np.then.map(([k, l]) => `${cap(dayTxt(k))}: ${mList(l).toLowerCase()}`).join('<br>')}</span></span><span class="go">${svg('<path d="M8 5.500v13l11-6.500z" fill="currentColor"/>')}</span></button>`; const q = nextUp(); if (!q) return ''; const join = a => a.slice(0, 3).map((m, i) => i ? m.toLowerCase() : m).join(', ');
+  if (active()) return ''; const np = nextOrd(); if (np) return `<button class="card nx" data-a="tnext">${dots([...new Set(np.p.map(ptM))].slice(0, 4))}<span class="g"><span class="dim">Train next</span><b>${pList(np.p)}</b><span class="dim">${np.rest ? pList(np.rest) + ' left from last time<br>' : np.mix ? 'Left over from your last workouts<br>' : ''}${np.then.length ? 'Then: ' + np.then.map(l => pList(l).toLowerCase()).filter((t, i, a) => t && t !== a[i - 1])[0] : ''}</span></span><span class="go">${svg('<path d="M8 5.500v13l11-6.500z" fill="currentColor"/>')}</span></button>`; const q = nextUp(); if (!q) return ''; const join = a => a.slice(0, 3).map((m, i) => i ? m.toLowerCase() : m).join(', ');
   return `<button class="card nx" data-a="tnext">${dots(q.ms.slice(0, 4))}<span class="g"><span class="dim">Train next</span><b>${join(bName(q.ms, bOn() && !q.fresh && bNext()))}</b><span class="dim">${q.fresh ? q.w ? 'Last: ' + when(q.w.start) : goals().mus[q.fresh]?.n ? 'You have a goal but no sets yet' : 'Not trained yet' : (q.d ? dayWord(q.d) + ', last: ' : 'Last: ') + when(q.w.start)}</span></span><span class="go">${svg('<path d="M8 5.500v13l11-6.500z" fill="currentColor"/>')}</span></button>`;
 }
 
@@ -691,15 +692,11 @@ function memoBox(x) { const e = EX({ x, n: exName(x) }); $('dlg').innerHTML = `<
 const leftText = w => { const z = w.ex.filter(e => !e.off && e.s.length && !e.s.some(s => s.d)).map(e => EX(e).n), m = w.ex.filter(e => !e.off && e.s.some(s => s.d)).map(e => [EX(e).n, e.s.filter(s => !s.d && !s.o && (w.on || !s.a)).length]).filter(q => q[1]), l = z.length > 3 ? [...z.slice(0, 2), z.length - 2 + ' more'] : z, and = q => q.length < 2 ? q.join('') : q.slice(0, -1).join(', ') + ' and ' + q.at(-1);
   return [z.length && `${and(l)} ${z.length > 1 ? 'are' : 'is'} not done and will not be saved.`, m.length && `${and(m.map(([n, c]) => `${pl(c, 'set')} of ${n}`))} not ticked${z.length ? '.' : ', so not saved.'}`].filter(Boolean).join(' '); };
 const DAYN = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], plan = () => cfg().plan || {};
-/* training plan: workouts in the order they are trained, each with its muscles (m) and exercises with sets (x).
-   Older plans with a routine for each weekday are read as the same workouts in the same order */
-const setNext = (d, m) => { if (!can('s')) return false; const { cday, ...s } = cfg(); put('s', 'main', { ...s, tn: { d, m } }); return true; }; // Train this next: one day chosen by hand
-const SPLIT = [['Chest', 'Triceps'], ['Back', 'Biceps'], ['Shoulders'], ['Legs']], SMALL = ['Abs', 'Traps', 'Forearms'], OPT = ['Traps', 'Forearms'];
-const mList = l => l.map((m, i) => i ? m.toLowerCase() : m).join(', '), gName = g => mList(g.m) || 'Empty workout', gSets = (g, m) => g.x.filter(e => EX(e).m === m).reduce((a, e) => a + e.s, 0);
+const SMALL = ['Abs', 'Traps', 'Forearms'], OPT = ['Traps', 'Forearms'];
+const mList = l => l.map((m, i) => i ? m.toLowerCase() : m).join(', ');
 const isX = x => { const q = D.x[x] || BASE[x]; return q && !q.del; };
 const trainedX = () => { const o = {}; for (const [, w] of past()) for (const e of w.ex) { const n = work(e).length; if (n) (o[e.x] ??= { t: w.start, s: Math.min(5, n) }); } return o; }; // last time and number of sets of everything done so far
 const setsFor = (x, t = trainedX()) => preOf(x).n || t[x]?.s || 3;
-const lastX = (m, t) => { const w = past().map(q => q[1]).find(w => w.ex.some(e => EX(e).m === m && work(e).length)); return w ? [...new Set(w.ex.filter(e => EX(e).m === m && work(e).length && isX(e.x)).map(e => e.x))].map(x => ({ x, s: setsFor(x, t) })) : []; };
 /* back: one workout for width, the next one for thickness. What was really trained decides which one is next, or a choice made by hand after it */
 const BS = { w: ['width', 'Lats'], t: ['thickness', 'Upper back'] }, bOn = () => !cfg().bk?.off, flip = s => s === 'w' ? 't' : 'w', bSide = x => { const c = EX({ x }).m === 'Back' && cover(x); return !c ? '' : c[0] === 2 ? 'w' : 't'; }; // the lower back goes with thickness; no part set: every time
 const bName = (l, s) => l.map(m => m === 'Back' && s ? 'Back ' + BS[s][0] : m);
@@ -708,100 +705,112 @@ function bDays() { // sets for each side by day, oldest first
 }
 function bNext() { let s = 't', at = 0; for (const d of Object.values(bDays())) { s = d.w === d.t ? flip(s) : d.w > d.t ? 'w' : 't'; at = d.at; } const b = cfg().bk; return b?.n && b.at > at ? b.n : flip(s); }
 const bCand = (s, T) => [...new Set([...Object.keys(T), ...TPL[s === 'w' ? 'm-lats' : 'm-upper'].ex])].filter(x => isX(x) && EX({ x }).m === 'Back' && cover(x)?.[s === 'w' ? 0 : 1] === 2); // done lately first, then common ones
-function bFill(g) { // once for each workout: a side with one exercise or none gets three, so both days have something to train
-  if (g.bf || !bOn() || !g.x.some(e => EX(e).m === 'Back')) return g; const T = trainedX();
-  for (const s of 'wt') { const n = g.x.filter(e => bSide(e.x) === s).length; if (n < 2) g.x.splice(g.x.findLastIndex(e => EX(e).m === 'Back') + 1, 0, ...bCand(s, T).filter(x => !g.x.some(e => e.x === x)).slice(0, 3 - n).map(x => ({ x, s: setsFor(x, T) }))); }
-  g.bf = true; return g;
+/* training plan: the routines in the order they are trained, over and over. cfg().ord = { l: workouts [{ k, r: routine ids }], x: on top of that [{ r, n: every n-th day }],
+   at: { k: the workout that was next, t: when that was true, d: parts already done { k: [parts] } } }. Everything after t is worked out from the log */
+const ptM = p => p.split('/')[0], ptN = p => p === 'Back/w' ? 'Back width' : p === 'Back/t' ? 'Back thickness' : p, pList = l => l.map((p, i) => i ? ptN(p).toLowerCase() : ptN(p)).join(', ');
+const sideP = (w, t) => !(w + t) || Math.min(w, t) / (w + t) >= .4 ? 'Back' : w > t ? 'Back/w' : 'Back/t';
+function partsT(t) { // what a routine trains: muscles, for the back also which side
+  const l = t.ty === 'mus' ? t.mus.map(v => [sm(v), sp(v) === 'Lats' ? 'w' : sp(v) ? 't' : '']) : t.ex.filter(isX).map(x => [EX({ x }).m, bSide(x)]), n = s => l.filter(q => q[0] === 'Back' && q[1] === s).length;
+  return [...new Set(l.map(q => q[0]))].map(m => m === 'Back' ? sideP(n('w'), n('t')) : m);
 }
-const bSets = g => { const n = g.x.reduce((a, e) => a + e.s, 0); if (!bOn() || !g.m.includes('Back')) return [n, n]; const q = [...'wt'].map(s => n - g.x.filter(e => bSide(e.x) === flip(s)).reduce((a, e) => a + e.s, 0)); return [Math.min(...q), Math.max(...q)]; };
-function groups() { // always a fresh copy, so it can be changed and saved
-  const c = cfg(); if (c.gr) return c.gr.map(g => { const x = g.x.filter(e => isX(e.x)).map(e => ({ ...e, s: D.x[e.x]?.pre?.n || e.s })); return { m: [...new Set([...g.m, ...x.map(e => EX(e).m)])], x, ...(g.f ? { f: { ...g.f } } : {}), ...(g.a != null ? { a: g.a } : {}), ...(g.bf ? { bf: true } : {}) }; }).map(bFill);
-  return Object.keys(plan()).sort().flatMap(d => { const t = tpls().find(q => q.id === plan()[d]); if (!t) return []; const x = t.ty === 'mus' ? [] : t.ex.filter(isX).map(x => ({ x, s: setsFor(x) })); return [{ m: t.ty === 'mus' ? slotMs(t.mus) : [...new Set(x.map(e => EX(e).m))], x }]; }).map(bFill);
+function partsW(w) { // the same for a workout that was done; both sides when both got a fair share
+  const l = Object.keys(mus(w)); if (!l.includes('Back')) return l; const n = { w: 0, t: 0 }; for (const e of w.ex) if (EX(e).m === 'Back' && bSide(e.x)) n[bSide(e.x)] += work(e).length;
+  const p = sideP(n.w, n.t); return [...l.filter(m => m !== 'Back'), ...(p !== 'Back' ? [p] : n.w ? ['Back/w', 'Back/t'] : ['Back'])];
 }
-const gPut = (G, o = {}) => { if (!can('s')) return false; const s = { ...cfg(), gr: G, ...o }; if (!s.gs) delete s.gs; put('s', 'main', s); return true; };
-const gSync = t => { const G = groups(), g = G[t.g]; if (!g) return; const d = trainedX(); g.x = t.ex.map(x => g.x.find(e => e.x === x) || { x, s: setsFor(x, d) }); gPut(G); };
-/* how often: f.t w = n times a week, d = every n-th day, x = every n-th workout (only for the added ones). a: added to other workouts, no day of its own */
-const isAdd = g => g.a ?? (g.m.length > 0 && g.m.every(m => SMALL.includes(m))), fqOf = g => g.f || (isAdd(g) ? { t: 'x', n: 2 } : { t: 'w', n: 1 }), perOf = f => f.t === 'w' ? 7 / f.n : f.n;
-const nthW = n => n === 1 ? '' : n === 2 ? '2nd ' : n === 3 ? '3rd ' : n + 'th ', fqText = g => { const f = fqOf(g); return f.t === 'w' ? f.n + '× a week' : `Every ${nthW(f.n)}${f.t === 'd' ? 'day' : 'workout'}`; };
-const dnum = k => Math.round((noon(k) - noon('2020-01-01')) / 864e5), dkey = (k, n) => { const d = new Date(noon(k)); return iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12)); };
-const perWeek = G => { const l = G.filter(g => g.m.length), main = l.filter(g => !isAdd(g)); return (main.length ? main : l).reduce((a, g) => a + 7 / perOf(fqOf(g)), 0); };
-/* the days ahead. Every muscle remembers when it was trained; a day gets the workout that waits the longest for its turn, the order of the plan decides a tie.
-   Whatever was really trained counts, so another workout or a missed day moves the rest by itself. A workout set with Train this next comes first */
-function schedule(to, skip) {
-  const G = groups(), ids = [...G.keys()].filter(i => G[i].m.length), adds = ids.filter(i => isAdd(G[i])), some = adds.length < ids.length, main = some ? ids.filter(i => !isAdd(G[i])) : ids, t0 = iso(), H = {}, T = new Set, out = {}, tn = cfg().tn, own = tn ? { [tn.d]: tn.m } : {};
-  const big = g => { const l = g.m.filter(m => !SMALL.includes(m)); return l.length ? l : g.m; }, h = (i, m) => H[i + '/' + m] ??= [], lag = (i, m, n) => h(i, m).length ? n - h(i, m).at(-1) : Infinity, week = (i, m, n) => h(i, m).filter(q => q > n - 7).length;
-  const S = perWeek(G), row = S <= 3.5 ? 1 : S <= 4.5 ? 2 : S <= 5.5 ? 3 : 7;
-  const home = (m, M, n) => ids.filter(i => G[i].m.includes(m)).sort((a, b) => G[b].m.filter(q => M.includes(q)).length - G[a].m.filter(q => M.includes(q)).length || (lag(b, m, n) === lag(a, m, n) ? a - b : lag(b, m, n) - lag(a, m, n)))[0];
-  const mark = (M, n) => { const l = M.map(m => [home(m, M, n), m]); T.add(n); for (const [i, m] of l) if (i != null) h(i, m).push(n); };
-  const pick = n => {
-    let r = 0; while (T.has(n - 1 - r)) r++; if (r >= row) return null; const c = [];
-    for (const i of main) {
-      const f = fqOf(G[i]), k = perOf(f), k0 = Math.max(1, Math.floor(k)), B = big(G[i]), due = B.filter(m => lag(i, m, n) >= k0 && (f.t !== 'w' || week(i, m, n) < f.n)); if (!due.length) continue;
-      const near = Math.min(k0, Math.max(2, k0 - 2)), inc = B.filter(m => due.includes(m) || lag(i, m, n) >= near); c.push({ i, ms: G[i].m.filter(m => inc.includes(m) || !B.includes(m) && lag(i, m, n) > 1), full: inc.length === B.length, r: Math.max(...due.map(m => Math.min(2, lag(i, m, n) / k))) });
-    }
-    if (!c.length) return null; c.sort((a, b) => b.r - a.r || a.i - b.i); const parts = c.filter(q => !q.full), few = parts.flatMap(q => q.ms).length < 2, best = c.find(q => q.full), use = c[0].full ? [c[0]] : !few ? parts : best ? [c[0], best] : null; if (!use) return null;
-    const items = use.flatMap(q => q.ms.map(m => ({ i: q.i, m }))), done = [...T].filter(q => q < n);
-    if (some) for (const i of adds) { const f = fqOf(G[i]), l = Math.min(...G[i].m.map(m => lag(i, m, n))); if (f.t === 'x' ? l === Infinity || done.filter(q => q > n - l).length >= f.n - 1 : l >= Math.max(1, Math.floor(perOf(f))) && (f.t !== 'w' || week(i, G[i].m[0], n) < f.n)) for (const m of G[i].m) if (!items.some(q => q.m === m)) items.push({ i, m }); }
-    return { items, ms: [...new Set(items.map(q => q.m))], i: (best && use.includes(best) ? best : use[0]).i, mix: !c[0].full && !few, add: !c[0].full && few ? c[0].ms : null };
+const rtFor = p => { const l = tpls().map(t => ({ id: t.id, p: partsT(t), u: D.t[t.id]?.u || 0 })).filter(t => t.p.length === 1 && (t.p[0] === p || t.p[0] === 'Back' && ptM(p) === 'Back')); return l.sort((a, b) => !!b.u - !!a.u || (b.p[0] === p) - (a.p[0] === p) || b.u - a.u)[0]?.id; };
+function ordFrom(G) { // the older plan, by muscles and times a week, written as an order of routines
+  const add = g => g.a ?? g.m.every(m => SMALL.includes(m)), l = G.filter(g => g.m.length), main = l.filter(g => !add(g)), two = main.filter(g => g.f?.t === 'w' && g.f.n > 1), back = q => q.filter(g => g.m.includes('Back')).length; let q = [...main, ...two], n = 0; if (back(q) === 1) q = [...main, ...main];
+  const r = q.map((g, i) => ({ k: 's' + i, r: g.m.map(m => rtFor(m === 'Back' ? n++ % 2 ? 'Back/t' : 'Back/w' : m)).filter(Boolean) })).filter(s => s.r.length);
+  const h = r.length / 2; if (h % 1 === 0 && h && r.slice(0, h).every((s, i) => s.r.join() === r[h + i].r.join())) r.length = h; // the same round twice is one round
+  return { l: r, x: l.filter(add).flatMap(g => g.m.map(m => ({ r: rtFor(m), n: g.f?.t === 'd' ? g.f.n : 2 }))).filter(e => e.r) };
+}
+const READY = [{ m: ['Chest', 'Triceps'], f: { t: 'w', n: 2 } }, { m: ['Back', 'Biceps'], f: { t: 'w', n: 2 } }, { m: ['Shoulders'] }, { m: ['Legs'] }, { m: ['Abs'], f: { t: 'd', n: 2 } }];
+function ordOf() {
+  const c = cfg(); if (c.ord) return c.ord; if (c.gr) return c.gr.some(g => g.m.length) ? ordFrom(c.gr) : null;
+  const l = Object.keys(plan()).sort().filter(d => tpls().some(t => t.id === plan()[d])).map(d => ({ k: 's' + d, r: [plan()[d]] })); return l.length ? { l, x: [] } : null;
+}
+const stepsOf = o => { const T = new Map(tpls().map(t => [t.id, t])); return o.l.map(s => { const t = s.r.map(i => T.get(i)).filter(Boolean); return { k: s.k, t, p: [...new Set(t.flatMap(partsT))] }; }); };
+const doneW = () => past().map(q => q[1]).filter(w => !w.on), endW = w => w.end || w.start;
+function ordAt(o) { // where a new order starts: after the workout that looks most like the last one
+  const L = stepsOf(o).filter(s => s.p.length), w = doneW()[0]; if (!L.length) return null; if (!w) return { k: L[0].k, t: 0 };
+  const P = partsW(w), hit = s => s.p.filter(p => P.includes(p)).length, b = Math.max(...L.map(hit)), i = b ? L.findIndex(s => hit(s) === b) : -1; return { k: L[(i + 1) % L.length].k, t: endW(w) };
+}
+function ordWalk(o) { // the workout on turn and what is already done of the ones after it
+  const L = stepsOf(o).filter(s => s.p.length), at = o.at || ordAt(o); if (!L.length) return null;
+  const q = { L, i: Math.max(0, L.findIndex(s => s.k === at.k)), d: structuredClone(at.d || {}) }; q.left = j => L[j].p.filter(p => !q.d[L[j].k]?.includes(p));
+  q.on = () => { for (let z = 0; z <= L.length && !q.left(q.i).length; z++) { delete q.d[L[q.i].k]; q.i = (q.i + 1) % L.length; } };
+  q.did = P => { // every part counts for the nearest workout that still waits for it, so another order or a swap leaves exactly the rest
+    for (const p of P) { const hit = f => { for (let z = 0; z < L.length; z++) { const j = (q.i + z) % L.length, x = q.left(j).find(f); if (x) { (q.d[L[j].k] ??= []).push(x); return true; } } }; hit(x => x === p) || ptM(p) === 'Back' && hit(x => ptM(x) === 'Back'); }
+    q.on();
   };
-  const real = {}; for (const [, w] of past()) { const k = iso(w.start), l = Object.keys(mus(w)); if (l.length) real[k] = [...new Set([...l, ...(real[k] || [])])]; }
-  for (const k of Object.keys(real).sort()) { if (k < t0) { if (k > iso(ago(90))) mark(real[k], dnum(k)); out[k] = { ms: MS.filter(m => real[k].includes(m)), act: true }; } }
-  for (let j = 0, k = t0; k <= to && j < 800; j++, k = dkey(t0, j)) {
-    const n = dnum(k); if (k === t0 && real[k] && !skip) { mark(real[k], n); out[k] = { ms: MS.filter(m => real[k].includes(m)), act: true }; continue; }
-    if (own[k]) { const M = own[k]; out[k] = { ms: M, own: true, items: M.map(m => ({ i: home(m, M, n) ?? -1, m })), i: M.length ? home(M[0], M, n) ?? -1 : -1 }; if (M.length) mark(M, n); continue; }
-    const p = ids.length ? pick(n) : null; if (p) mark(p.ms, n); out[k] = p || { ms: [] };
-  }
-  if (bOn()) { const B = bDays(); let s = bNext(); for (const k of Object.keys(out).sort()) if (out[k].ms.includes('Back')) { if (out[k].act) { const d = B[k]; if (d && Math.max(d.w, d.t) >= .7 * (d.w + d.t)) out[k].bs = d.w > d.t ? 'w' : 't'; } else { out[k].bs = s; s = flip(s); } } }
-  return out;
+  q.on(); for (const w of doneW().reverse()) if (endW(w) > at.t) q.did(partsW(w));
+  return q;
 }
-function nextGroup() { // the first day ahead with something to train
-  if (!groups().some(g => g.m.length) && !(cfg().tn?.d >= iso())) return null; const t0 = iso(), s = schedule(dkey(t0, 21)), l = Object.keys(s).filter(k => k >= t0 && !s[k].act && s[k].ms.length).sort(), k = l[0]; if (!k) return null;
-  let moved = null; if (s[t0]?.act) { const was = schedule(t0, true)[t0]?.ms || []; if (was.some(m => !SMALL.includes(m) && !s[t0].ms.includes(m))) moved = s[t0].ms; }
-  return { ...s[k], k, moved, then: l.slice(1, 3).map(q => [q, bName(s[q].ms, s[q].bs)]) };
+function ordTurn(q) { // what is trained on this turn: a whole workout, or what was left; one left part joins the next whole workout
+  const { L, i, left } = q, it = [], add = j => { for (const t of L[j].t) { const p = partsT(t).filter(x => left(j).includes(x) && !it.some(z => z.p.includes(x))); if (p.length) it.push({ t, p }); } }, part = j => left(j).length && left(j).length < L[j].p.length; add(i); let mix = false, rest = null;
+  if (part(i)) { for (let z = 1; z < L.length; z++) { const j = (i + z) % L.length; if (part(j)) { add(j); mix = true; } } const P = it.flatMap(z => z.p); if (P.length < 2) { rest = P; const j = L.map((_, z) => (i + 1 + z) % L.length).find(j => j !== i && left(j).length === L[j].p.length); if (j != null) add(j); } else mix = true; }
+  return { it, p: it.flatMap(z => z.p), mix, rest };
 }
-const nextFree = () => schedule(iso())[iso()]?.act ? dkey(iso(), 1) : iso(); // today, or tomorrow when today is trained
-const dayTxt = k => k === iso() ? 'today' : k === dkey(iso(), 1) ? 'tomorrow' : day(noon(k), { weekday: 'short', day: 'numeric', month: 'short' });
-const planRows = (G, nx) => `<div class="list">${G.map((g, i) => { const [lo, n] = bSets(g), on = nx && !nx.mix && !nx.own && nx.i === i; return `<div class="row prow"><button data-a="go" data-v="grp" data-id="${i}"><b class="num${on ? ' on' : ''}">${i + 1}</b><span class="g"><b>${esc(gName(g))}</b><span class="fq">${fqText(g)}${isAdd(g) ? ', added' : ''}<span class="dim">${n ? (lo < n ? lo + '–' : '') + pl(n, 'set') : 'No exercises'}</span></span></span>${on ? '<em class="nxt1">Next</em>' : ''}</button>${i ? `<button class="ic" data-a="gup" data-x="${i}" aria-label="Move ${esc(gName(g))} up">${svg('<path d="M12 19V5M6 11l6-6 6 6"/>')}</button>` : '<span style="width:44px"></span>'}</div>`; }).join('')}</div><button class="dash" data-a="gnew">+ Add workout</button>${perWeek(G) > 7.01 ? `<p class="hi2">This is ${f(perWeek(G), 1)} workouts a week, more than there are days. Some will come later than you set.</p>` : ''}`;
-/* calendar summary: what one week of the plan trains on average. how often is counted from the calendar itself, so it is what really fits in */
+const dnum = k => Math.round((noon(k) - noon('2020-01-01')) / 864e5);
+const xDue = (e, t) => { const P = partsT(t), l = doneW(), w = l.find(w => partsW(w).some(p => P.some(x => ptM(x) === ptM(p)))), n = dnum(iso()) + (l[0] && iso(l[0].start) === iso() ? 1 : 0); return !w || n - dnum(iso(w.start)) >= e.n; };
+function nextOrd() {
+  const o = ordOf(), q = o && ordWalk(o); if (!q) return null; const k = q.L[q.i].k, a = ordTurn(q), then = []; for (let z = 0, b = a; z < 2; z++) { q.did(b.p); b = ordTurn(q); then.push(b.p); }
+  const T = tpls(); for (const e of o.x || []) { const t = T.find(z => z.id === e.r), p = t ? partsT(t).filter(x => !a.p.includes(x)) : []; if (p.length && xDue(e, t)) { a.it.push({ t, p }); a.p.push(...p); } } // never on its own, only with a workout
+  return { ...a, k, then };
+}
+function ordPut(l, x) { // a changed order goes on from the workout that was on turn
+  if (!can('s') || !can('t')) return false; const o = ordOf(), n = { l, x }, late = o?.at && (!o.at.auto || doneW().some(w => endW(w) > o.at.t)), q = late && ordWalk(o), ks = l.map(s => s.k), k = q && q.L.map((_, z) => q.L[(q.i + z) % q.L.length].k).find(k => ks.includes(k));
+  const at = k ? { k, t: Date.now(), d: Object.fromEntries(Object.entries(q.d).filter(e => ks.includes(e[0]))) } : { ...(ordAt(n) || { k: '', t: 0 }), auto: true }; put('s', 'main', { ...cfg(), ord: { ...n, at } }); return true;
+}
+const nthD = n => n === 1 ? 'Every day' : `Every ${n === 2 ? '2nd' : n === 3 ? '3rd' : n + 'th'} day`;
+const partDots = l => l.map(p => `<span class="dym">${dot(ptM(p))}${ptN(p)}</span>`).join('');
+const upI = svg('<path d="M12 19V5M6 11l6-6 6 6"/>');
+function ordRows(o) {
+  const S = stepsOf(o), q = ordWalk(o), nx = q && q.L[q.i].k, T = tpls();
+  return `<div class="list">${S.map((s, i) => { const j = q ? q.L.findIndex(z => z.k === s.k) : -1, lf = j >= 0 ? q.left(j) : [], on = s.k === nx, nm = pList(s.p) || 'No routine', own = s.t.filter(t => { const p = partsT(t); return p.length !== 1 || t.n.toLowerCase() !== ptN(p[0]).toLowerCase(); }).map(t => esc(t.n)); return `<div class="row prow"><button data-a="ost" data-v="${s.k}"><b class="num${on ? ' on' : ''}">${i + 1}</b><span class="g"><span class="dyl">${partDots(s.p) || 'Pick a routine'}</span>${own.length ? `<span class="dim">${own.join(', ')}</span>` : ''}${s.p.length && lf.length < s.p.length ? `<span class="dim">${lf.length ? pList(lf) + ' left' : 'Done early'}</span>` : ''}</span>${on ? '<em class="nxt1">Next</em>' : ''}</button>${i ? `<button class="ic" data-a="oup" data-x="${i}" aria-label="Move ${esc(nm)} up">${upI}</button>` : '<span style="width:44px"></span>'}</div>`; }).join('')}</div><button class="dash" data-a="ost">+ Add workout</button>
+    <h2 class="sth">On top of that</h2><div class="list">${(o.x || []).map((e, i) => { const t = T.find(z => z.id === e.r); return `<button class="row" data-a="oxt" data-x="${i}"><span class="g"><span class="dyl">${t ? partDots(partsT(t)) : 'Pick a routine'}</span></span><b class="exd2">${nthD(e.n)}</b>${I.chev}</button>`; }).join('')}<button class="row add2" data-a="oxt">+ Add</button></div>`;
+}
+const ordPick = (has, a, small, all) => { // own routines first; the ready ones where there is no own one, or on request
+  const T = tpls().map(t => ({ ...t, p: partsT(t), own: !!D.t[t.id] })).filter(t => t.p.length && (!small || t.p.every(p => SMALL.includes(p))));
+  return MS.map(m => { const l = T.filter(t => ptM(t.p[0]) === m), own = l.filter(t => t.own || has.includes(t.id)), q = all || !own.length ? l.sort((x, y) => y.own - x.own) : own; return q.length ? `<h2 class="sth">${m}</h2><div class="list pics">${q.map(t => { const i = has.indexOf(t.id); return `<button class="row" data-a="${a}" data-v="${t.id}" ${P(i >= 0, true)}>${tplPic(t)}<span class="g"><b>${esc(t.n)}</b><span class="dim">${t.ty === 'mus' ? 'You pick in the workout' : pl(t.ex.filter(isX).length, 'exercise')}</span></span>${i >= 0 ? `<b class="num on">${small ? '✓' : i + 1}</b>` : '<span class="addp">+ Add</span>'}</button>`; }).join('')}</div>` : ''; }).join('') + (T.some(t => !t.own) && T.some(t => t.own) ? `<button class="dash" data-a="pall">${all ? 'Only my routines' : 'Show ready routines too'}</button>` : '');
+};
+/* plan summary: one round of the order spread over the workouts a week from Goals */
+function groups() {
+  const o = ordOf(); if (!o) return []; const wk = goals().wk, S = stepsOf(o).filter(s => s.t.length), T = trainedX(), all = tpls(), g = (t, rt) => ({ m: [...new Set(t.flatMap(partsT).map(ptM))], rt, x: t.flatMap(t => t.ty === 'mus' ? [] : t.ex.flatMap((x, i) => isX(x) ? [{ x, s: t.sx?.[i]?.n || setsFor(x, T), r: t.id }] : [])) });
+  return [...S.map(s => g(s.t, wk / S.length)), ...(o.x || []).flatMap(e => { const t = all.find(z => z.id === e.r); return t ? [g([t], Math.min(wk, 7 / e.n))] : []; })];
+}
 function planWeek(G) {
-  const t0 = iso(), s = schedule(dkey(t0, 69)), n = {}; for (let j = 14; j < 70; j++) { const d = s[dkey(t0, j)]; for (const { i, m } of d?.items || []) for (const q of m === 'Back' && d.bs ? [m, m + d.bs] : [m]) n[i + '/' + q] = (n[i + '/' + q] || 0) + 1 / 8; }
-  const fr = (i, m) => n[i + '/' + m] || 0, rows = m => G.flatMap((g, i) => g.x.filter(e => EX(e).m === m).map(e => ({ i, x: e.x, s: e.s * fr(i, m === 'Back' && bOn() ? m + bSide(e.x) : m), one: e.s, c: cover(e.x) }))), k = {}; for (const m of MS) { const v = Math.round(rows(m).reduce((a, e) => a + e.s, 0)); if (v) k[m] = v; }
-  return { fr, rows, k };
+  const rows = m => { const o = {}; G.forEach((g, i) => g.x.filter(e => EX(e).m === m).forEach(e => { const q = o[e.r + '|' + e.x + '|'] ??= { i, x: e.x, r: e.r, s: 0, one: 0, c: cover(e.x) }; q.s += e.s * g.rt; q.one = Math.max(q.one, e.s); })); return Object.values(o); }, k = {};
+  for (const m of MS) { const v = Math.round(rows(m).reduce((a, e) => a + e.s, 0)); if (v) k[m] = v; }
+  return { rows, k };
 }
-function planLow(G, W) { // what the plan trains too little: { m, t, why, b: button, ops: more sets, f: more often, go: open something }
-  const out = [], T = trainedX(), name = x => EX({ x }).n, size = i => G[i].x.reduce((a, e) => a + e.s, 0);
+function planLow(G, W) { // what the plan trains too little: { m, t, why, b: button, ops: more sets in a routine, rt: open a routine, go: open the plan }
+  const out = [], T = trainedX(), name = x => EX({ x }).n, all = tpls(), rate = r => G.filter(g => g.x.some(e => e.r === r)).reduce((a, g) => a + g.rt, 0);
   for (const m of MS) {
-    if (isOpt(m)) continue; const [lo, hi] = recW(m), n = W.k[m] || 0, R = W.rows(m), at = [...G.keys()].filter(i => G[i].m.includes(m)), rec = `${pl(n, 'set')} a week in your plan, ${recT([lo, hi])} recommended.`;
-    if (!at.length) { out.push({ m, t: `${m} ${/s$/.test(m) && m !== 'Biceps' && m !== 'Triceps' ? 'are' : 'is'} not in your plan`, why: `${recT([lo, hi])} sets a week recommended.`, b: 'Add', go: 'new' }); continue; }
-    if (!R.length) { out.push({ m, t: 'No exercises picked for ' + m.toLowerCase(), why: 'Pick them, so the sets can be counted.', b: 'Pick', go: at[0] }); continue; }
-    const i = at.filter(i => W.fr(i, m) > 0).sort((a, b) => size(a) - size(b))[0] ?? at[0], f = Math.max(.5, W.fr(i, m)) * (m === 'Back' && bOn() ? .5 : 1), fresh = hs => allEx().filter(e => e.m === m && !R.some(q => q.x === e.id) && (!hs || cover(e.id)?.[hs[0]] === 2)).map((e, j) => ({ e, j, p: (T[e.id] ? 0 : 2) + (e.show ? 0 : 1) + (hs && BASE[e.id] ? 0 : .5) })).sort((a, b) => a.p - b.p || a.j - b.j)[0]?.e.id;
+    if (isOpt(m)) continue; const [lo, hi] = recW(m), n = W.k[m] || 0, R = W.rows(m), rec = `${pl(n, 'set')} a week in your plan, ${recT([lo, hi])} recommended.`;
+    if (!G.some(g => g.m.includes(m))) { out.push({ m, t: `${m} ${/s$/.test(m) && m !== 'Biceps' && m !== 'Triceps' ? 'are' : 'is'} not in your plan`, why: `${recT([lo, hi])} sets a week recommended.`, b: 'Open', go: 1 }); continue; }
+    if (!R.length) continue; const rs = [...new Set(R.map(e => e.r))].sort((a, b) => R.filter(e => e.r === a).length - R.filter(e => e.r === b).length), to = x => m === 'Back' && rs.find(r => partsT(all.find(t => t.id === r)).includes('Back/' + bSide(x))) || rs[0];
+    const fresh = hs => allEx().filter(e => e.m === m && !R.some(q => q.x === e.id) && (!hs || cover(e.id)?.[hs[0]] === 2)).map((e, j) => ({ e, j, p: (T[e.id] ? 0 : 2) + (e.show ? 0 : 1) + (hs && BASE[e.id] ? 0 : .5) })).sort((a, b) => a.p - b.p || a.j - b.j)[0]?.e.id;
     const L = lacks(R, m)[0]; if (L) { // a part of the muscle with too little
-      const x = fresh(L.hs), nm = HEADS[m].h[L.hs[0]][1], why = L.v ? `Only ${Math.round(L.v)} of ${Math.round(L.b)} weekly sets are mainly for ${nm}.` : `No exercise in your plan is mainly for ${nm}.`; let d = Math.max(2, Math.min(4, Math.ceil((lo - n) / f))); while (d < 4 && lacks([...R, { x, s: d * f, c: cover(x) }], m).some(q => q.hs[0] === L.hs[0])) d++;
-      if (x) { if (n + d * f <= hi + 1) out.push({ m, t: `${name(x)}, ${pl(d, 'set')}${G.length > 1 ? ' in workout ' + (i + 1) : ''}`, why, b: 'Add', ops: [{ i, x, d }] }); else out.push({ m, t: `Swap one exercise for ${name(x)}`, why, b: 'Open', go: i }); continue; }
+      const x = fresh(L.hs), nm = HEADS[m].h[L.hs[0]][1], why = L.v ? `Only ${Math.round(L.v)} of ${Math.round(L.b)} weekly sets are mainly for ${nm}.` : `No exercise in your plan is mainly for ${nm}.`;
+      if (x) { const r = to(x), f = rate(r); let d = Math.max(2, Math.min(4, Math.ceil((lo - n) / f))); while (d < 4 && lacks([...R, { x, s: d * f, c: cover(x) }], m).some(q => q.hs[0] === L.hs[0])) d++; out.push(n + d * f <= hi + 1 ? { m, t: `${name(x)}, ${pl(d, 'set')}`, why, b: 'Add', ops: [{ r, x, d }] } : { m, t: `Swap one exercise for ${name(x)}`, why, b: 'Open', rt: r }); continue; }
     }
-    if (n >= lo) continue; const d = Math.ceil((lo - n) / f - .01), g = G[i], q = fqOf(g), more = q.t === 'w' && q.n < 4 && n * (q.n + 1) / q.n <= hi + 2 && n * (q.n + 1) / q.n >= lo && perWeek(G) + 1 <= 7.01 && g.m.every(z => z === m || SMALL.includes(z) || (W.k[z] || 0) * (q.n + 1) / q.n <= recW(z)[1] + 2);
-    if (d > 3 && more) { out.push({ m, t: `Train ${mList(g.m).toLowerCase()} ${q.n + 1}× a week instead of ${q.n}×`, why: rec, b: 'Change', f: i }); continue; }
-    const c = R.filter(e => e.i === i && e.one < 5).map(e => ({ x: e.x, s: e.one, d: 0 })), room = c.reduce((a, e) => a + 5 - e.s, 0);
-    if (d < 4 && room >= d) { for (let z = d; z > 0; z--) { const e = c.filter(e => e.s < 5).sort((a, b) => a.d - b.d || a.s - b.s)[0]; e.s++; e.d++; } const l = c.filter(e => e.d); out.push({ m, t: l.map(e => `${pl(e.d, 'more set')} of ${name(e.x)}`).join(', '), why: rec, b: 'Add', ops: l.map(e => ({ i, x: e.x, d: e.d })) }); }
-    else { const x = fresh(); if (x) out.push({ m, t: `${name(x)}, ${pl(Math.min(4, Math.max(2, d)), 'set')}${G.length > 1 ? ' in workout ' + (i + 1) : ''}`, why: rec, b: 'Add', ops: [{ i, x, d: Math.min(4, Math.max(2, d)) }] }); }
+    if (n >= lo) continue; const r = rs[0], d = Math.ceil((lo - n) / rate(r) - .01), c = R.filter(e => e.r === r && e.one < 5).map(e => ({ x: e.x, s: e.one, d: 0 })), room = c.reduce((a, e) => a + 5 - e.s, 0);
+    if (d < 4 && room >= d) { for (let z = d; z > 0; z--) { const e = c.filter(e => e.s < 5).sort((a, b) => a.d - b.d || a.s - b.s)[0]; e.s++; e.d++; } const l = c.filter(e => e.d); out.push({ m, t: l.map(e => `${pl(e.d, 'more set')} of ${name(e.x)}`).join(', '), why: rec, b: 'Add', ops: l.map(e => ({ r, x: e.x, d: e.d })) }); }
+    else { const x = fresh(); if (x) { const q = Math.min(4, Math.max(2, d)); out.push({ m, t: `${name(x)}, ${pl(q, 'set')}`, why: rec, b: 'Add', ops: [{ r: to(x), x, d: q }] }); } }
   }
   return out;
 }
 const lowHTML = (l, all) => `<section class="card tips">${l.map(t => `<div class="tip"><div><div class="th">${dot(t.m)}<span class="dim">${t.m}</span></div><b class="tt">${esc(t.t)}</b><p>${esc(t.why)}</p></div><button class="sec" data-a="clow" data-x="${all.indexOf(t)}" aria-label="${t.b}: ${esc(t.t)}">${t.b}</button></div>`).join('')}</section>`;
 function calSum(G) {
   const W = planWeek(G), l = planLow(G, W), many = MS.filter(m => (W.k[m] || 0) > recW(m)[1]);
-  return `<p class="dim" style="padding:0 6px">What one week of your plan trains. Sets are counted from the exercises in your workouts.</p>` + planBody(G, W.k) + (l.length ? `<h2 class="sth">Too little in your plan<span class="dim">${l.length}</span></h2>${lowHTML(l, l)}` : `<section class="card"><b class="ok">Nothing is trained too little</b><p class="dim" style="margin-top:4px">Every muscle gets at least the recommended sets.</p></section>`)
+  return `<p class="dim" style="padding:0 6px">What one week trains with ${pl(goals().wk, 'workout')} a week, your goal. Sets are counted from your routines.</p>` + planBody(G, W.k) + (l.length ? `<h2 class="sth">Too little in your plan<span class="dim">${l.length}</span></h2>${lowHTML(l, l)}` : `<section class="card"><b class="ok">Nothing is trained too little</b><p class="dim" style="margin-top:4px">Every muscle gets at least the recommended sets.</p></section>`)
     + (many.length ? `<p class="hi2">More than recommended: ${mList(many).toLowerCase()}.</p>` : '') + `<h2 class="sth">Parts of each muscle</h2><div class="list">${MS.filter(m => W.k[m]).map(m => { const R = W.rows(m), p = HEADS[m] ? HEADS[m].h.map(([s], h) => [s, Math.round(headN(R, [h]))]).filter(q => q[1]).map(q => q.join(' ')).join(', ') : R.map(e => EX({ x: e.x }).n).join(', '); return `<button class="row" data-a="go" data-v="pmu" data-m="${m}">${dot(m)}<span class="g"><b>${m}</b><span class="dim">${esc(p) || 'Parts not set'}</span></span>${I.chev}</button>`; }).join('')}</div>`;
 }
-const planEmpty = t => `<p class="dim" style="padding:0 6px">${t}</p><section class="card"><b>Ready split</b><div class="spl">${SPLIT.map((m, i) => `<div><b class="num">${i + 1}</b>${dots2(m)}<span>${mList(m)}</span></div>`).join('')}</div><p class="dim" style="margin:10px 0 12px">Exercises are filled in from your last workouts. You can change everything.</p><button class="pri" style="width:100%" data-a="gready">Use this split</button></section><button class="dash" data-a="gnew">+ Make my own</button>`;
-const backBox = () => { const on = bOn(), s = on && bNext(); return `<section class="card"><button class="row in" style="padding:0" data-a="bsw" ${P(on, true)}><span class="g">Alternate back<span class="dim">Once width, once thickness</span></span><span class="sw"><i></i></span></button>${on ? `<p class="dim" style="margin:14px 0 8px">Next back workout</p><div class="seg">${[...'wt'].map(k => `<button data-a="bnx" data-v="${k}" ${P(s, k)}>${cap(BS[k][0])}</button>`).join('')}</div>` : ''}</section>`; };
-function fqCard(g) { // how often one workout of the plan comes
-  const f = fqOf(g), a = isAdd(g), o = a ? [['w', 'Times a week'], ['x', 'Every few workouts']] : [['w', 'Times a week'], ['d', 'Every few days']], mx = f.t === 'w' ? 7 : 14;
-  return `<section class="card"><b>How often</b><div class="seg" style="margin-top:12px">${o.map(([k, l]) => `<button data-a="gfq" data-v="${k}" ${P(f.t, k)}>${l}</button>`).join('')}</div><div class="stp"><button class="ic" data-a="gfn" data-v="-1" aria-label="Less"${f.n < 2 ? ' disabled' : ''}>−</button><b>${f.t === 'w' ? f.n + '×<small>a week</small>' : `Every ${nthW(f.n)}<small>${f.t === 'd' ? 'day' : 'workout'}</small>`}</b><button class="ic" data-a="gfn" data-v="1" aria-label="More"${f.n >= mx ? ' disabled' : ''}>+</button></div>${g.m.some(m => SMALL.includes(m)) || g.a ? `<button class="row in" style="padding:12px 0 0" data-a="gad" ${P(a, true)}><span class="g">Add to other workouts<span class="dim">No day of its own</span></span><span class="sw"><i></i></span></button>` : ''}</section>`;
-}
-function startGroup(np) { // exercises and sets from the plan; a muscle without exercises asks for one
-  const G = groups(), ex = [], slots = []; for (const { i, m } of np.items) { const bs = m === 'Back' && np.bs, l = G[i]?.x.filter(e => EX(e).m === m && (!bs || bSide(e.x) !== flip(bs))) || []; if (!l.length) slots.push(bs ? 'Back/' + BS[bs][1] : m); for (const e of l) if (!ex.some(q => q.x === e.x)) ex.push(planSets({ x: e.x, n: EX(e).n, m, s: [], pn: e.s, rt: true }, lastSets(e.x))); }
-  begin({ ex, ...(slots.length ? { slots } : {}) });
+const planEmpty = t => { const o = ordFrom(READY); return `<p class="dim" style="padding:0 6px">${t}</p><section class="card"><b>Ready order</b><div class="spl">${stepsOf(o).map((s, i) => `<div><b class="num">${i + 1}</b><span class="dyl">${partDots(s.p)}</span></div>`).join('')}</div><p class="dim" style="margin:10px 0 12px">Made from your routines, with abs every 2nd day on top. You can change everything.</p><button class="pri" style="width:100%" data-a="oready">Use this order</button></section><button class="dash" data-a="ost">+ Make my own</button>`; };
+function startOrd(np) { // only the parts that are on turn, from the routines they belong to
+  const ex = [], slots = []; for (const { t, p } of np.it) { const on = m => p.some(q => ptM(q) === m); if (t.ty === 'mus') slots.push(...t.mus.filter(v => on(sm(v)))); else ex.push(...tplEx(t).filter(e => on(EX(e).m) && !ex.some(z => z.x === e.x))); }
+  begin({ ex, rts: np.it.map(z => z.t.id), ...(slots.length ? { slots } : {}) });
 }
 /* parts of a muscle as people train them: [short name, name in a sentence]; how much an exercise does for each part: 2 mostly, 1 helps.
    need: the smallest share of the sets a part should get, a rule of thumb. Parts that other lifts train anyway are never asked for */
@@ -832,7 +841,7 @@ function planPart(m) { // one muscle: which exercise works which part
   const G = groups(), Q = planWeek(G), R = Q.rows(m), n = Q.k[m] || 0, H = HEADS[m], all = planLow(G, Q), t = all.filter(q => q.m === m), side = Math.round(MS.filter(q => q !== m).flatMap(Q.rows).filter(e => EX({ x: e.x }).s?.includes(m)).reduce((a, e) => a + e.s, 0));
   const v = H?.h.map((_, h) => Math.round(headN(R, [h]))), mx = Math.max(1, ...(v || [])), asked = h => H.need.some(([hs]) => hs[0] === h), lk = lacks(R, m).map(q => q.hs[0]);
   return `<section class="card" style="--c:${C[m]}"><div class="bh"><b>${pl(n, 'set')} a week</b><span class="${tone(m, n) || 'dim'}">${isOpt(m) ? '' : recT(recW(m)) + ' recommended'}</span></div>${H ? `<div class="hds">${H.h.map(([s], h) => `<div><span>${s}</span><i><u style="width:${v[h] / mx * 100}%"></u></i><b class="${lk.includes(h) ? 'hi' : ''}">${v[h] ? pl(v[h], 'set') : asked(h) && !(m === 'Chest' && h && v[2]) ? 'Missing' : '0 sets'}</b></div>`).join('')}</div>` : ''}</section>
-  <h2 style="padding:4px 6px 0">What your exercises work</h2><section class="card cov" style="--c:${C[m]};--n:${H?.h.length || 0}">${H ? `<div class="cr dim"><span></span>${H.h.map(([s]) => `<span>${s === 'Brachialis' ? 'Brach.' : s === 'Thickness' ? 'Thick' : s === 'Obliques' ? 'Obliq.' : s}</span>`).join('')}</div>` : ''}${R.map(e => `<div class="cr"><span><b>${esc(EX(e).n)}</b><small class="dim">${pl(Math.round(e.s), 'set')} a week${G.length > 1 ? ', workout ' + (e.i + 1) : ''}</small></span>${H ? H.h.map(([s], h) => { const q = e.c?.[h] || 0; return `<span>${q ? `<i class="cv${q}" role="img" aria-label="${s}: ${q > 1 ? 'works most' : 'helps'}"></i>` : ''}</span>`; }).join('') : ''}</div>`).join('') || '<p class="dim">No exercises yet.</p>'}${H && R.length ? '<p class="dim cl"><i class="cv2"></i>works most<i class="cv1"></i>helps</p>' : ''}</section>
+  <h2 style="padding:4px 6px 0">What your exercises work</h2><section class="card cov" style="--c:${C[m]};--n:${H?.h.length || 0}">${H ? `<div class="cr dim"><span></span>${H.h.map(([s]) => `<span>${s === 'Brachialis' ? 'Brach.' : s === 'Thickness' ? 'Thick' : s === 'Obliques' ? 'Obliq.' : s}</span>`).join('')}</div>` : ''}${R.map(e => `<div class="cr"><span><b>${esc(EX(e).n)}</b><small class="dim">${pl(Math.round(e.s), 'set')} a week</small></span>${H ? H.h.map(([s], h) => { const q = e.c?.[h] || 0; return `<span>${q ? `<i class="cv${q}" role="img" aria-label="${s}: ${q > 1 ? 'works most' : 'helps'}"></i>` : ''}</span>`; }).join('') : ''}</div>`).join('') || '<p class="dim">No exercises yet.</p>'}${H && R.length ? '<p class="dim cl"><i class="cv2"></i>works most<i class="cv1"></i>helps</p>' : ''}</section>
   ${t.length ? `<h2 class="sth">Too little</h2>${lowHTML(t, all)}` : lk.length || !tone(m, n) ? '' : `<section class="card"><b class="ok">${H?.need.length ? 'Every part is covered' : 'Enough sets'}</b><p class="dim" style="margin-top:4px">Nothing to change here.</p></section>`}
   ${side ? `<p class="dim" style="padding:0 6px">${pl(side, 'set')} a week for other muscles also ${side === 1 ? 'works' : 'work'} the ${m.toLowerCase()} a bit. They are not counted here.</p>` : ''}`;
 }
@@ -983,15 +992,15 @@ const A = {
     const w = D.w[id], e = fill(v, null, { oc: ocNext(n?.rep != null ? { ex: w.ex.filter((q, i) => i !== n.rep) } : w, v) }); let at = w.ex.length; if (n?.rep != null) { at = n.rep; w.ex[at] = e; } else { if (w.on) { at = w.ex.findIndex(q => !q.f && !q.s.some(z => z.d)); if (at < 0) at = w.ex.length; } w.ex.splice(at, 0, e); fillSlot(w, v); } put('w', id, w);
     const i = S.findLastIndex(s => s.v === 'log'); expand(from, () => { S = i < 0 ? [{ v: 'home' }, { v: 'log' }] : S.slice(0, i + 1); cur().op = at; render(); scrollTo(0, 0); toNow(); });
   },
-  clow(v, d) { // one tip of the summary: more sets, more often, or the place where it can be fixed
-    const G = groups(), t = planLow(G, planWeek(G))[d.x]; if (!t) return; if (t.go === 'new') { F.gm = [t.m]; return go('gmu'); } if (t.go != null) return go('grp', { id: t.go }); if (t.ops && !can('x')) return;
-    const was = groups(), pre = {}; if (t.f != null) { const q = fqOf(G[t.f]); G[t.f].f = { t: q.t, n: q.n + 1 }; }
-    for (const { i, x, d } of t.ops || []) { const g = G[i], e = g.x.find(e => e.x === x), m = EX({ x }).m, s = Math.min(10, (e?.s || 0) + d); pre[x] = structuredClone(D.x[x]?.pre || null); if (e) e.s = s; else { const at = g.x.findLastIndex(q => EX(q).m === m); g.x.splice(at < 0 ? g.x.length : at + 1, 0, { x, s }); } if (e || D.x[x]?.pre?.n) setX(x, n => { n.pre = { w: preOf(x).w, n: s }; }); }
-    if (gPut(G)) { render(); toast('Changed in your plan.', () => { for (const x in pre) setX(x, n => { if (pre[x]) n.pre = pre[x]; else delete n.pre; }); gPut(was); render(); }); }
+  clow(v, d) { // one tip of the summary: more sets in a routine, or the place where it can be fixed
+    const G = groups(), t = planLow(G, planWeek(G))[d.x]; if (!t) return; if (t.go) return go('plan'); if (t.rt) return A.tpl(t.rt); if (!can('x') || !can('t')) return; const pre = {}, wt = {}, nm = [];
+    for (const { r, x, d } of t.ops) {
+      const q = tpls().find(z => z.id === r), i = q.ex.indexOf(x), s = Math.min(10, (i < 0 ? 0 : q.sx?.[i]?.n || setsFor(x)) + d); nm[0] = q.n; if (!(r in wt)) wt[r] = structuredClone(D.t[r] || null); const { id, pic, u, ...o } = structuredClone(q);
+      if (i < 0) { o.ex.push(x); o.sx?.push(null); put('t', r, o); } else if (o.sx?.[i]) { o.sx[i].n = s; put('t', r, o); continue; }
+      pre[x] ??= structuredClone(D.x[x]?.pre || null); setX(x, n => { n.pre = { w: preOf(x).w, n: s }; });
+    }
+    render(); toast('Changed in the routine ' + nm[0] + '.', () => { for (const x in pre) setX(x, n => { if (pre[x]) n.pre = pre[x]; else delete n.pre; }); for (const r in wt) put('t', r, wt[r]); render(); });
   },
-  gfq(v) { const G = groups(), g = G[cur().id], f = fqOf(g); if (f.t === v) return; g.f = { t: v, n: v === 'w' ? Math.min(7, Math.max(1, Math.round(7 / f.n))) : Math.max(1, Math.round(7 / f.n)) }; if (gPut(G)) render(); },
-  gfn(v) { const G = groups(), g = G[cur().id], f = fqOf(g); g.f = { t: f.t, n: Math.min(f.t === 'w' ? 7 : 14, Math.max(1, f.n + +v)) }; if (gPut(G)) render(); },
-  gad() { const G = groups(), g = G[cur().id]; g.a = !isAdd(g); delete g.f; if (gPut(G)) render(); },
   hmon(v) { F.hm = Math.max(0, (F.hm || 0) + +v); delete F.hl; render(); }, hmore() { F.hl = (F.hl || 10) + 20; render(); }, ym(v) { delete F.mo; F.ym = F.ym === v ? '' : v; render(); scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); },
   zoom(v) { setZoom(+v ? Z + +v : 1); ls.set('zoom', Z); render(); },
   slotp(v, d) { const q = D.w[wid()].slots[d.x], m = sm(q), p = sp(q); go(stepOf(m, p), { m, ...(p ? { p } : {}) }); },
@@ -1084,23 +1093,20 @@ const A = {
   rt(v) { F.rt = v; delete F.ro; render(); }, ro(v) { F.ro = +v; render(); },
   yr(v) { F.yr = +v; render(); }, mon(v) { if (v === '') delete F.mo; else { const y = F.yr ?? new Date().getFullYear(); F.yr = +v < 0 ? y - 1 : +v > 11 ? y + 1 : y; F.mo = (+v + 12) % 12; } render(); scrollTo(0, 0); }, bg(v) { F.bg = +v; render(); },
   memo(v) { memoBox(v); }, msave(v) { if (!can('x')) return; const t = $('mm').value.trim().slice(0, 200), { id, ...e } = EX({ x: v, n: exName(v) }), n = structuredClone(e); if (t) n.memo = t; else delete n.memo; $('dlg').close(); put('x', v, n); render(); toast(t ? 'Note pinned.' : 'Note removed.'); },
-  gready() { const t = trainedX(); if (gPut(SPLIT.map(m => ({ m: [...m], x: m.flatMap(k => lastX(k, t)) })), { gs: null })) render(); },
-  gnew() { F.gm = []; go('gmu'); }, gmed() { F.gm = [...groups()[cur().id].m]; go('gmu', { id: cur().id }); }, gmt(v) { const l = F.gm ??= []; F.gm = l.includes(v) ? l.filter(m => m !== v) : [...l, v]; render(); },
-  gmsv() {
-    const l = F.gm || [], id = cur().id, G = groups(); if (!l.length) return toast('Pick at least one muscle.'); if (id == null && G.length > 13) return toast('That is the most a plan can hold.');
-    const o = id == null ? { m: [], x: [] } : G[id], t = trainedX(), g = { m: [...l], x: l.flatMap(m => o.m.includes(m) ? o.x.filter(e => EX(e).m === m) : lastX(m, t)), ...(o.f ? { f: o.f } : {}), ...(o.a != null ? { a: o.a } : {}), ...(o.bf && l.includes('Back') ? { bf: true } : {}) }, n = id == null ? G.length : +id; G[n] = g; if (!gPut(G)) return;
-    if (id == null) { S.pop(); go('grp', { id: n }); } else back();
+  oready() { const o = ordFrom(READY); if (ordPut(o.l, o.x)) render(); },
+  ost(v) { const s = v && ordOf()?.l.find(q => q.k === v), T = tpls(); F.os = s ? s.r.filter(i => T.some(t => t.id === i)) : []; go('ost', { id: v || null }); },
+  ort(v) { const l = F.os ??= []; F.os = l.includes(v) ? l.filter(i => i !== v) : [...l, v]; render(); },
+  osv() {
+    if (!F.os?.length) return toast('Pick at least one routine.'); const o = ordOf() || { l: [], x: ordFrom(READY).x }, id = cur().id; if (!id && o.l.length > 19) return toast('That is the most a plan can hold.');
+    if (ordPut(id ? o.l.map(s => s.k === id ? { k: id, r: F.os } : s) : [...o.l, { k: uid('o'), r: F.os }], o.x || [])) back();
   },
-  gup(v, d) { const G = groups(), i = d.x; [G[i - 1], G[i]] = [G[i], G[i - 1]]; if (gPut(G, { gs: null })) render(); },
-  gset(v, d) { // the exercise's own default number, so it opens like this from anywhere
-    if (!can('x')) return; const G = groups(), e = G[cur().id].x[d.x]; if (!e) return; const p = { ...preOf(e.x), n: e.s }; p[d.k] = Math.min(d.k === 'w' ? 5 : 10, Math.max(d.k === 'w' ? 0 : 1, p[d.k] + +v)); setX(e.x, q => { q.pre = p; }); e.s = p.n; if (gPut(G)) render();
-  },
-  gx(v, d) { const G = groups(), was = groups(), e = G[cur().id].x.splice(d.x, 1)[0]; if (!e || !gPut(G)) return; render(); toast(EX(e).n + ' removed.', () => { gPut(was); render(); }); },
-  bsw() { if (!can('s')) return; put('s', 'main', { ...cfg(), bk: bOn() ? { off: true } : {} }); render(); },
-  bnx(v) { if (!can('s')) return; put('s', 'main', { ...cfg(), bk: { n: v, at: Date.now() } }); render(); },
-  gadd(v, d) { const id = +cur().id; F.t = { ty: 'ex', g: id, ex: groups()[id].x.map(e => e.x) }; go('tme', { m: v, ...(d.p ? { p: d.p } : {}) }); },
-  gnext() { const k = nextFree(), g = groups()[cur().id]; if (!g.m.length || !setNext(k, g.m)) return; back(); toast(`${gName(g)} is planned for ${dayTxt(k)}.`); },
-  grm() { const G = groups(), was = groups(), gs = cfg().gs; G.splice(cur().id, 1); if (!gPut(G, { gs: null })) return; back(); toast('Workout deleted.', () => { gPut(was, { gs }); render(); }); },
+  onx() { const o = ordOf(), id = cur().id; if (!can('s')) return; put('s', 'main', { ...cfg(), ord: { l: o.l, x: o.x || [], at: { k: id, t: Date.now() } } }); back(); toast('This workout is next.'); },
+  orm() { const was = cfg().ord, o = ordOf(), l = o.l.filter(s => s.k !== cur().id); if (!ordPut(l, o.x || [])) return; back(); toast('Workout deleted.', () => { const { ord, ...s } = cfg(); put('s', 'main', was ? { ...s, ord: was } : s); render(); }); },
+  oup(v, d) { const o = ordOf(), l = [...o.l], i = d.x; [l[i - 1], l[i]] = [l[i], l[i - 1]]; if (ordPut(l, o.x || [])) render(); },
+  oxt(v, d) { const e = d.x != null && ordOf()?.x?.[d.x], T = tpls(); F.ox = e ? { ...e, ...(T.some(t => t.id === e.r) ? {} : { r: null }) } : { r: null, n: 2 }; go('oxt', { x: d.x ?? null }); },
+  oxr(v) { F.ox.r = v; render(); }, oxn(v) { F.ox.n = Math.min(7, Math.max(1, F.ox.n + +v)); render(); },
+  oxs() { if (!F.ox?.r) return toast('Pick a routine.'); const o = ordOf(), x = [...(o.x || [])], i = cur().x, e = { r: F.ox.r, n: F.ox.n }; if (i == null) x.push(e); else x[i] = e; if (ordPut(o.l, x)) back(); },
+  oxd() { const o = ordOf(); if (ordPut(o.l, (o.x || []).filter((_, i) => i !== +cur().x))) back(); },
 
   star(v) { if (!can('x')) return; const { id, ...e } = EX({ x: v }); put('x', v, { ...structuredClone(e), show: !e.show }); render(); }, prt(v) { if (v) cur().p = v; else delete cur().p; render(); },
   exf(v, d) { const m = d.m || 'Chest'; F.e = v ? structuredClone(EX({ x: v })) : { n: '', m, p: d.p ?? PARTS[m]?.[0] ?? '', s: [], show: true }; go('exf', { id: v }); },
@@ -1110,7 +1116,7 @@ const A = {
   edel() { if (!can('x')) return; const id = cur().id, { id: _, ...e } = EX({ x: id }); put('x', id, { ...structuredClone(e), del: true }); back(); if (cur().v === 'exd') back(); toast('Exercise deleted. Your history keeps it.', () => { put('x', id, { ...e, del: false }); render(); }); },
   tpl(v) { const t = v && tpls().find(x => x.id === v); F.t = { n: '', ty: 'ex', ...structuredClone(t || {}) }; F.t.ex ??= []; F.t.mus ??= []; go('tpl', { id: v }); },
   totpl(v) { const w = D.w[v]; F.t = { n: w.n || '', ty: 'ex', ex: w.ex.map(e => e.x), sx: w.ex.map((e, i) => w.ex.findIndex(q => q.x === e.x) < i ? { w: Math.min(5, e.s.filter(s => s.w1).length), n: Math.min(10, Math.max(1, e.s.filter(s => !s.w1).length)) } : null), mus: [] }; go('tpl'); },
-  tty(v) { F.t.ty = v; render(); }, tm(v) { const t = F.t; if (!t) return back(); if (t.mus.length < 20) t.mus = [...t.mus, v]; const i = S.findLastIndex(q => q.v === 'tpl'); S = [...S.slice(0, i + 1), S.at(-1)]; back(); }, tmx(v, d) { F.t.mus.splice(d.x, 1); render(); }, tmup(v, d) { const e = F.t.mus; [e[d.x - 1], e[d.x]] = [e[d.x], e[d.x - 1]]; render(); }, tdone() { const i = S.findLastIndex(q => q.v === (F.t?.g != null ? 'grp' : 'tpl')); S = i < 0 ? [{ v: 'home' }, S.at(-1)] : [...S.slice(0, i + 1), S.at(-1)]; back(); }, te(v) { const t = F.t; if (!t) return back(); if (t.ex.includes(v)) { if (t.sx) t.sx = t.sx.filter((_, i) => t.ex[i] !== v); t.ex = t.ex.filter(m => m !== v); } else { t.ex = [...t.ex, v]; t.sx?.push(null); } if (t.g != null) gSync(t); render(); }, tup(v, d) { for (const e of [F.t.ex, F.t.sx]) if (e) [e[d.x - 1], e[d.x]] = [e[d.x], e[d.x - 1]]; render(); },
+  tty(v) { F.t.ty = v; render(); }, tm(v) { const t = F.t; if (!t) return back(); if (t.mus.length < 20) t.mus = [...t.mus, v]; const i = S.findLastIndex(q => q.v === 'tpl'); S = [...S.slice(0, i + 1), S.at(-1)]; back(); }, tmx(v, d) { F.t.mus.splice(d.x, 1); render(); }, tmup(v, d) { const e = F.t.mus; [e[d.x - 1], e[d.x]] = [e[d.x], e[d.x - 1]]; render(); }, tdone() { const i = S.findLastIndex(q => q.v === 'tpl'); S = i < 0 ? [{ v: 'home' }, S.at(-1)] : [...S.slice(0, i + 1), S.at(-1)]; back(); }, te(v) { const t = F.t; if (!t) return back(); if (t.ex.includes(v)) { if (t.sx) t.sx = t.sx.filter((_, i) => t.ex[i] !== v); t.ex = t.ex.filter(m => m !== v); } else { t.ex = [...t.ex, v]; t.sx?.push(null); } render(); }, tup(v, d) { for (const e of [F.t.ex, F.t.sx]) if (e) [e[d.x - 1], e[d.x]] = [e[d.x], e[d.x - 1]]; render(); },
   info(v) { $('dlg').innerHTML = `<h2>${esc(EX({ x: v }).n)}</h2>${picOf(v)}<p><b style="color:var(--cffffff)">${esc(INFO[v][0])}</b></p><p>${esc(INFO[v][1])}</p><div class="stack"><button class="sec" data-a="opt" data-x="-1">Close</button></div>`; $('dlg').showModal(); },
   tsave() { const t = F.t; if (!t.n.trim()) { $('tn').focus(); toast('Give the routine a name.'); return; } if (!(t.ty === 'ex' ? t.ex : t.mus).length) { toast(t.ty === 'ex' ? 'Add at least one exercise.' : 'Pick at least one muscle.'); return; } if (!can('t')) return; put('t', cur().id || uid('t'), t.ty === 'ex' ? { n: t.n.trim(), ty: 'ex', ex: t.ex, ...(t.sx?.some(Boolean) ? { sx: t.sx } : {}) } : { n: t.n.trim(), ty: 'mus', mus: t.mus }); back(); toast('Routine saved.'); },
   tdel() { if (!can('t')) return; const id = cur().id, { id: _, ...t } = tpls().find(x => x.id === id); put('t', id, { ...t, del: true }); back(); toast('Routine deleted.', () => { put('t', id, { ...t, del: false }); render(); }); },
@@ -1132,7 +1138,7 @@ const A = {
   },
   gdel() { const c = cur(), g = goals(), old = structuredClone(g); if (c.t === 'm') delete g.mus[c.m]; else if (c.t === 'x') delete g.ex[c.id]; else g.bw = null; if (!setGoals(g)) return; back(); toast('Goal removed.', () => { setGoals(old); render(); }); },
   tnext() {
-    const np = nextGroup(); if (np) return running() || startGroup(np);
+    const np = nextOrd(); if (np) return running() || startOrd(np);
     const q = nextUp(); if (!q || running()) return; if (q.fresh) return go(stepOf(q.fresh), { m: q.fresh });
     const l = q.w.ex.filter(e => q.ms.includes(EX(e).m) && work(e).length).map(e => e.x), at = l.findIndex(x => EX({ x }).m === 'Back'); if (at >= 0 && bOn()) { const s = bNext(), own = l.filter(x => bSide(x) === s), b = own.length > 1 ? own : bCand(s, trainedX()).slice(0, 3); l.splice(0, l.length, ...l.slice(0, at), ...b, ...l.slice(at).filter(x => !bSide(x))); }
     begin({ ex: l.map(x => fill(x)) });
@@ -1415,7 +1421,7 @@ let wh = 0; document.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.
 
 /* ===== backup and restore, phone version ===== */
 const backupInfo = () => { const t = ls.get('backup', 0); return t ? 'Last: ' + when(t) : 'Not saved yet'; };
-const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-28-r6a405</span></span>${I.chev}</button></div>`;
+const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-28-d6c56a</span></span>${I.chev}</button></div>`;
 /* the app restarts itself for a new version, never while something is being typed or edited */
 if (navigator.standalone === true) document.documentElement.classList.add('ios');
 const calmNow = () => ['home', 'his', 'sum', 'lib', 'set', 'det'].includes(cur().v) && !$('dlg').open && !$('drw').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && !drag && !moving;
@@ -1439,7 +1445,7 @@ function readBackup(o) {
   for (const [i, d] of obj(o.data.t)) newer('t', i, d.del ? { n: txt(d.n, 60), ty: 'ex', ex: [], del: true, u: +d.u || 1 } : { n: txt(d.n, 60), ty: d.ty === 'mus' ? 'mus' : 'ex', u: +d.u || 1, ...(d.ty === 'mus' ? { mus: (d.mus || []).filter(v => typeof v === 'string' && C[sm(v)] && (!sp(v) || PARTS[sm(v)]?.includes(sp(v)))) } : (l => ({ ex: l.map(q => q[0]), ...(l.some(q => q[1]) ? { sx: l.map(q => q[1]) } : {}) }))((d.ex || []).map((x, i) => [x, (p => p && isN(p.w, 0, 5) && isN(p.n, 1, 10) ? { w: Math.round(p.w), n: Math.round(p.n) } : null)(d.sx?.[i])]).filter(q => SAFE.test(q[0])))) });
   const s = o.data.s?.main; if (s) { const g = s.goals || {}, q = { rest: isN(s.rest, 15, 600) ? s.rest : 120, auto: s.auto !== false, eff: s.eff !== false, col: COLS[s.col] ? s.col : 'red', glow: !!s.glow, line: s.line !== false, glass: !!s.glass, mode: ['light', 'dark', 'auto'].includes(s.mode) ? s.mode : 'dark', u: +s.u || 1 };
     if (okR(s.rng)) q.rng = [s.rng[0], s.rng[1]]; if (Array.isArray(s.eas)) q.eas = s.eas.filter(e => Array.isArray(e) && isN(e[0], 1, 1e14) && isN(e[1], e[0], 1e14)).slice(-12).map(e => [e[0], e[1]]); if (isN(s.dlno, 1, 1e14)) q.dlno = s.dlno;
-    if (s.tn && /^\d{4}-\d\d-\d\d$/.test(s.tn.d) && Array.isArray(s.tn.m)) { const m = [...new Set(s.tn.m.filter(q => C[q]))]; if (m.length) q.tn = { d: s.tn.d, m }; } if (Array.isArray(s.sk)) q.sk = s.sk.filter(e => e && SAFE.test(e.x) && isN(e.s, 1, 20)).slice(0, 80).map(e => ({ x: e.x, s: Math.round(e.s) })); if (Array.isArray(s.gr)) q.gr = s.gr.filter(g => g && Array.isArray(g.m) && Array.isArray(g.x)).slice(0, 14).map(g => ({ m: [...new Set(g.m.filter(m => C[m]))], x: g.x.filter(e => e && SAFE.test(e.x) && isN(e.s, 1, 10)).slice(0, 40).map(e => ({ x: e.x, s: Math.round(e.s) })), ...(g.f && 'wdx'.includes(g.f.t) && isN(g.f.n, 1, 14) ? { f: { t: g.f.t, n: Math.round(g.f.n) } } : {}), ...(typeof g.a === 'boolean' ? { a: g.a } : {}), ...(g.bf ? { bf: true } : {}) })); if (s.bk && typeof s.bk === 'object') q.bk = s.bk.off ? { off: true } : 'wt'.includes(s.bk.n || '-') && isN(s.bk.at, 1, 1e14) ? { n: s.bk.n, at: s.bk.at } : {}; if (s.gs && isN(s.gs.t, 1, 1e14) && isN(s.gs.i, 0, 13)) q.gs = { t: s.gs.t, i: Math.round(s.gs.i) };
+    if (s.tn && /^\d{4}-\d\d-\d\d$/.test(s.tn.d) && Array.isArray(s.tn.m)) { const m = [...new Set(s.tn.m.filter(q => C[q]))]; if (m.length) q.tn = { d: s.tn.d, m }; } if (Array.isArray(s.sk)) q.sk = s.sk.filter(e => e && SAFE.test(e.x) && isN(e.s, 1, 20)).slice(0, 80).map(e => ({ x: e.x, s: Math.round(e.s) })); if (Array.isArray(s.gr)) q.gr = s.gr.filter(g => g && Array.isArray(g.m) && Array.isArray(g.x)).slice(0, 14).map(g => ({ m: [...new Set(g.m.filter(m => C[m]))], x: g.x.filter(e => e && SAFE.test(e.x) && isN(e.s, 1, 10)).slice(0, 40).map(e => ({ x: e.x, s: Math.round(e.s) })), ...(g.f && 'wdx'.includes(g.f.t) && isN(g.f.n, 1, 14) ? { f: { t: g.f.t, n: Math.round(g.f.n) } } : {}), ...(typeof g.a === 'boolean' ? { a: g.a } : {}), ...(g.bf ? { bf: true } : {}) })); if (s.ord && Array.isArray(s.ord.l)) { const ids = l => (Array.isArray(l) ? l : []).filter(i => SAFE.test(i)).slice(0, 12), a = s.ord.at, l = s.ord.l.filter(e => e && SAFE.test(e.k)).slice(0, 20).map(e => ({ k: e.k, r: ids(e.r) })); q.ord = { l, x: (Array.isArray(s.ord.x) ? s.ord.x : []).filter(e => e && SAFE.test(e.r) && isN(e.n, 1, 7)).slice(0, 6).map(e => ({ r: e.r, n: Math.round(e.n) })), ...(a && l.some(e => e.k === a.k) && isN(a.t, 0, 1e14) ? { at: { k: a.k, t: a.t, ...(a.auto ? { auto: true } : {}), d: Object.fromEntries(Object.entries(a.d || {}).filter(([k, v]) => SAFE.test(k) && Array.isArray(v)).map(([k, v]) => [k, v.filter(p => C[String(p).split('/')[0]])])) } } : {}) }; } if (s.bk && typeof s.bk === 'object') q.bk = s.bk.off ? { off: true } : 'wt'.includes(s.bk.n || '-') && isN(s.bk.at, 1, 1e14) ? { n: s.bk.n, at: s.bk.at } : {}; if (s.gs && isN(s.gs.t, 1, 1e14) && isN(s.gs.i, 0, 13)) q.gs = { t: s.gs.t, i: Math.round(s.gs.i) };
     if (s.plan) q.plan = Object.fromEntries(Object.entries(s.plan).filter(([d, t]) => /^[1-7]$/.test(d) && SAFE.test(t)));
     if (s.goals) q.goals = { wk: isN(g.wk, 1, 14) ? g.wk : 4, mus: Object.fromEntries(obj(g.mus).filter(([m]) => C[m]).map(([m, v]) => [m, { n: +v.n || 0, s: +v.s || 0 }])), ex: Object.fromEntries(obj(g.ex).map(([x, v]) => [x, JSON.parse(JSON.stringify(v, (k, z) => k === '' || typeof z === 'number' ? z : null))])), bw: g.bw && isN(g.bw.k, 1, 999) ? JSON.parse(JSON.stringify(g.bw, (k, z) => k === '' || typeof z === 'number' ? z : null)) : null };
     if (SAFE.test(s.av || '') && o.photos?.[s.av]) { q.av = s.av; pics.add(s.av); } newer('s', 'main', q); }
