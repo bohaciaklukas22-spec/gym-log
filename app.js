@@ -329,7 +329,7 @@ const V = {
   },
   oxt(c) { // a small routine on top of the workouts
     const e = F.ox || { n: 2 };
-    return hb('On top of that') + `<section class="card"><b>How often</b><div class="stp"><button class="ic" data-a="oxn" data-v="-1" aria-label="More often"${e.n < 2 ? ' disabled' : ''}>−</button><b>${nthD(e.n).replace(' day', '')}<small>day</small></b><button class="ic" data-a="oxn" data-v="1" aria-label="Less often"${e.n > 6 ? ' disabled' : ''}>+</button></div><p class="dim" style="text-align:center">Only together with a workout, never alone.</p></section>` + ordPick([e.r], 'oxr', true, c.all) + `<button class="pri" data-a="oxs">Save</button>${c.x == null ? '' : '<button class="bad" style="min-height:44px;text-align:center" data-a="oxd">Remove</button>'}`;
+    return hb('On top of that') + `<section class="card"><b>How often</b><div class="stp"><button class="ic" data-a="oxn" data-v="-1" aria-label="More often"${e.n < 2 ? ' disabled' : ''}>−</button><b>${nthD(e.n).replace(' workout', '')}<small>workout</small></b><button class="ic" data-a="oxn" data-v="1" aria-label="Less often"${e.n > 6 ? ' disabled' : ''}>+</button></div><p class="dim" style="text-align:center">Only together with a workout, never alone.</p></section>` + ordPick([e.r], 'oxr', true, c.all) + `<button class="pri" data-a="oxs">Save</button>${c.x == null ? '' : '<button class="bad" style="min-height:44px;text-align:center" data-a="oxd">Remove</button>'}`;
   },
   pmu(c) { return hb(c.m) + planPart(c.m); },
   gpm() { const g = goals(); return hb('Pick a muscle') + `<div class="list">${Object.keys(C).filter(m => !g.mus[m]).map(m => `<button class="row" data-a="gmus" data-v="${m}">${dot(m)}<span class="g"><b>${m}</b></span>${I.chev}</button>`).join('')}</div>`; },
@@ -705,7 +705,7 @@ function bDays() { // sets for each side by day, oldest first
 }
 function bNext() { let s = 't', at = 0; for (const d of Object.values(bDays())) { s = d.w === d.t ? flip(s) : d.w > d.t ? 'w' : 't'; at = d.at; } const b = cfg().bk; return b?.n && b.at > at ? b.n : flip(s); }
 const bCand = (s, T) => [...new Set([...Object.keys(T), ...TPL[s === 'w' ? 'm-lats' : 'm-upper'].ex])].filter(x => isX(x) && EX({ x }).m === 'Back' && cover(x)?.[s === 'w' ? 0 : 1] === 2); // done lately first, then common ones
-/* training plan: the routines in the order they are trained, over and over. cfg().ord = { l: workouts [{ k, r: routine ids }], x: on top of that [{ r, n: every n-th day }],
+/* training plan: the routines in the order they are trained, over and over. cfg().ord = { l: workouts [{ k, r: routine ids }], x: on top of that [{ r, n: every n-th workout }], ab: 1 once abs were looked after,
    at: { k: the workout that was next, t: when that was true, d: parts already done { k: [parts] } } }. Everything after t is worked out from the log */
 const ptM = p => p.split('/')[0], ptN = p => p === 'Back/w' ? 'Back width' : p === 'Back/t' ? 'Back thickness' : p, pList = l => l.map((p, i) => i ? ptN(p).toLowerCase() : ptN(p)).join(', ');
 const sideP = (w, t) => !(w + t) || Math.min(w, t) / (w + t) >= .4 ? 'Back' : w > t ? 'Back/w' : 'Back/t';
@@ -725,13 +725,14 @@ function ordFrom(G) { // the older plan, by muscles and times a week, written as
   return { l: r, x: l.filter(add).flatMap(g => g.m.map(m => ({ r: rtFor(m), n: g.f?.t === 'd' ? g.f.n : 2 }))).filter(e => e.r) };
 }
 const READY = [{ m: ['Chest', 'Triceps'], f: { t: 'w', n: 2 } }, { m: ['Back', 'Biceps'], f: { t: 'w', n: 2 } }, { m: ['Shoulders'] }, { m: ['Legs'] }, { m: ['Abs'], f: { t: 'd', n: 2 } }];
-function absUp(o) { // abs never are a workout of their own: they come on top, every 2nd day unless set otherwise
-  const T = new Map(tpls().map(t => [t.id, partsT(t).join()])), abs = i => T.get(i) === 'Abs', gone = s => s.r.length && s.r.every(abs); if (!o.l.some(s => s.r.some(abs)) || o.l.every(gone)) return o;
+function absUp(o) { // abs never are a workout of their own: they come on top, every 2nd workout unless set otherwise; a plan from before that has none gets them once
+  const T = new Map(tpls().map(t => [t.id, partsT(t).join()])), abs = i => T.get(i) === 'Abs', gone = s => s.r.length && s.r.every(abs); if (o.l.every(gone)) return o;
+  if (!o.l.some(s => s.r.some(abs))) { const id = !o.ab && ![...o.l.flatMap(s => s.r), ...(o.x || []).map(e => e.r)].some(i => T.get(i)?.split(',').includes('Abs')) && rtFor('Abs'); return id ? { ...o, x: [...(o.x || []), { r: id, n: 2 }] } : o; }
   const x = [...(o.x || [])], l = o.l.filter(s => !gone(s)).map(s => s.r.some(abs) ? { ...s, r: s.r.filter(i => !abs(i)) } : s); if (!x.some(e => T.get(e.r) === 'Abs')) x.push({ r: o.l.flatMap(s => s.r).find(abs), n: 2 });
   const i = o.at ? o.l.findIndex(s => s.k === o.at.k) : -1, k = i < 0 ? null : [...o.l.slice(i), ...o.l.slice(0, i)].find(s => !gone(s)).k; return { ...o, l, x, ...(k ? { at: { ...o.at, k } } : {}) };
 }
 function ordOf() {
-  const c = cfg(); if (c.ord) return absUp(c.ord); if (c.gr) return c.gr.some(g => g.m.length) ? ordFrom(c.gr) : null;
+  const c = cfg(); if (c.ord) return absUp(c.ord); if (c.gr) return c.gr.some(g => g.m.length) ? absUp(ordFrom(c.gr)) : null;
   const l = Object.keys(plan()).sort().filter(d => tpls().some(t => t.id === plan()[d])).map(d => ({ k: 's' + d, r: [plan()[d]] })); return l.length ? { l, x: [] } : null;
 }
 const stepsOf = o => { const T = new Map(tpls().map(t => [t.id, t])); return o.l.map(s => { const t = s.r.map(i => T.get(i)).filter(Boolean); return { k: s.k, t, p: [...new Set(t.flatMap(partsT))] }; }); };
@@ -773,7 +774,7 @@ function ordTurn(q) { // what is trained on this turn: a whole workout, or what 
   return { it, p: it.flatMap(z => z.p), mix, rest };
 }
 const dnum = k => Math.round((noon(k) - noon('2020-01-01')) / 864e5);
-const xDue = (e, t) => { const P = partsT(t).includes('Abs') ? ['Abs'] : partsT(t), l = doneW(), w = l.find(w => partsW(w).some(p => P.some(x => ptM(x) === ptM(p)))), n = dnum(iso()) + (l[0] && iso(l[0].start) === iso() ? 1 : 0); return !w || n - dnum(iso(w.start)) >= e.n; };
+const xDue = (e, t) => { const P = partsT(t).includes('Abs') ? ['Abs'] : partsT(t), i = doneW().findIndex(w => partsW(w).some(p => P.some(x => ptM(x) === ptM(p)))); return i < 0 || i >= e.n - 1; }; // how many workouts ago it was trained
 function nextOrd() {
   const o = ordOf(), q = o && ordWalk(o); if (!q) return null; const q0 = q.L[q.i], k = q0.k, a = ordTurn(q), had = q0.p.filter(p => !q.left(q.i).includes(p)), then = []; for (let z = 0, b = a; z < 2; z++) { q.did(b.p); b = ordTurn(q); then.push(b.p); }
   const T = tpls(); for (const e of o.x || []) { const t = T.find(z => z.id === e.r), p = t ? partsT(t).filter(x => !a.p.includes(x)) : []; if (p.length && xDue(e, t)) { a.it.push({ t, p }); a.p.push(...p); } } // never on its own, only with a workout
@@ -781,12 +782,12 @@ function nextOrd() {
   return { ...a, k, then, had };
 }
 function ordPut(l, x) { // a changed order goes on from the workout that was on turn
-  if (!can('s') || !can('t')) return false; const o = ordOf(), n = absUp({ l, x }), late = o?.at && (!o.at.auto || doneW().some(w => endW(w) > o.at.t)), q = late && ordWalk(o), ks = n.l.map(s => s.k), k = q && q.L.map((_, z) => q.L[(q.i + z) % q.L.length].k).find(k => ks.includes(k));
+  if (!can('s') || !can('t')) return false; const o = ordOf(), n = absUp({ l, x, ab: 1 }), late = o?.at && (!o.at.auto || doneW().some(w => endW(w) > o.at.t)), q = late && ordWalk(o), ks = n.l.map(s => s.k), k = q && q.L.map((_, z) => q.L[(q.i + z) % q.L.length].k).find(k => ks.includes(k));
   const d = k && Object.fromEntries(Object.entries(q.d).filter(e => ks.includes(e[0])));
   if (k) { const old = stepsOf(o).flatMap(s => s.p.map(ptM)), dn = doneW(), seen = []; for (const s of stepsOf(n)) for (const p of s.p) if (!old.includes(ptM(p)) && !seen.includes(p) && agoP(p, dn, Date.now()) <= 3) { seen.push(p); (d[s.k] ??= []).push(p); } } // a part new in the plan that was trained in the last days is done for this round
   const at = k ? { k, t: Date.now(), d } : { ...(ordAt(n) || { k: '', t: 0 }), auto: true }; put('s', 'main', { ...cfg(), ord: { ...n, at } }); return true;
 }
-const nthD = n => n === 1 ? 'Every day' : `Every ${n === 2 ? '2nd' : n === 3 ? '3rd' : n + 'th'} day`;
+const nthD = n => n === 1 ? 'Every workout' : `Every ${n === 2 ? '2nd' : n === 3 ? '3rd' : n + 'th'} workout`;
 const partDots = l => l.map(p => `<span class="dym">${dot(ptM(p))}${ptN(p)}</span>`).join('');
 const upI = svg('<path d="M12 19V5M6 11l6-6 6 6"/>');
 function ordRows(o) {
@@ -802,7 +803,7 @@ const ordPick = (has, a, small, all) => { // own routines first; the ready ones 
 const planWk = () => cfg().pwk || 6;
 function groups() {
   const o = ordOf(); if (!o) return []; const wk = planWk(), S = stepsOf(o).filter(s => s.t.length), T = trainedX(), all = tpls(), g = (t, rt) => ({ m: [...new Set(t.flatMap(partsT).map(ptM))], rt, x: t.flatMap(t => t.ty === 'mus' ? [] : t.ex.flatMap((x, i) => isX(x) ? [{ x, s: t.sx?.[i]?.n || setsFor(x, T), r: t.id }] : [])) });
-  return [...S.map(s => g(s.t, wk / S.length)), ...(o.x || []).flatMap(e => { const t = all.find(z => z.id === e.r); return t ? [g([t], Math.min(wk, 7 / e.n))] : []; })];
+  return [...S.map(s => g(s.t, wk / S.length)), ...(o.x || []).flatMap(e => { const t = all.find(z => z.id === e.r); return t ? [g([t], wk / e.n)] : []; })];
 }
 function planWeek(G) {
   const rows = m => { const o = {}; G.forEach((g, i) => g.x.filter(e => EX(e).m === m).forEach(e => { const q = o[e.r + '|' + e.x + '|'] ??= { i, x: e.x, r: e.r, s: 0, one: 0, c: cover(e.x) }; q.s += e.s * g.rt; q.one = Math.max(q.one, e.s); })); return Object.values(o); }, k = {};
@@ -829,7 +830,7 @@ function planLow(G, W) { // what the plan trains too little: { m, t, why, b: but
 const lowHTML = (l, all) => `<section class="card tips">${l.map(t => `<div class="tip"><div><div class="th">${dot(t.m)}<span class="dim">${t.m}</span></div><b class="tt">${esc(t.t)}</b><p>${esc(t.why)}</p></div><button class="sec" data-a="clow" data-x="${all.indexOf(t)}" aria-label="${t.b}: ${esc(t.t)}">${t.b}</button></div>`).join('')}</section>`;
 function topHTML() { // the small routines on top of the workouts and what they add to the week
   const T = tpls(), l = (ordOf()?.x || []).map((e, i) => ({ e, i, t: T.find(t => t.id === e.r) })).filter(q => q.t); if (!l.length) return '';
-  const X = trainedX(), sets = ({ e, t }) => t.ty === 'mus' ? 0 : Math.round(t.ex.reduce((a, x, i) => a + (isX(x) ? t.sx?.[i]?.n || setsFor(x, X) : 0), 0) * Math.min(planWk(), 7 / e.n));
+  const X = trainedX(), sets = ({ e, t }) => t.ty === 'mus' ? 0 : Math.round(t.ex.reduce((a, x, i) => a + (isX(x) ? t.sx?.[i]?.n || setsFor(x, X) : 0), 0) * planWk() / e.n);
   return `<h2 class="sth">On top of your workouts</h2><div class="list">${l.map(q => { const n = sets(q); return `<button class="row" data-a="oxt" data-x="${q.i}"><span class="g"><span class="dyl">${partDots(partsT(q.t))}</span><span class="dim">${nthD(q.e.n)}</span></span>${n ? `<b class="exd2">+${pl(n, 'set')} a week</b>` : ''}${I.chev}</button>`; }).join('')}</div>`;
 }
 function calSum(G) {
@@ -1129,7 +1130,7 @@ const A = {
     if (!F.os?.length) return toast('Pick at least one routine.'); const o = ordOf() || { l: [], x: ordFrom(READY).x }, id = cur().id; if (!id && o.l.length > 19) return toast('That is the most a plan can hold.');
     if (ordPut(id ? o.l.map(s => s.k === id ? { k: id, r: F.os } : s) : [...o.l, { k: uid('o'), r: F.os }], o.x || [])) { const T = tpls(), ab = F.os.some(i => partsT(T.find(t => t.id === i) || { ty: 'ex', ex: [] }).join() === 'Abs'); back(); if (ab && ordOf().x.length) toast('Abs come on top of your workouts.'); }
   },
-  onx() { const o = ordOf(), id = cur().id; if (!can('s')) return; put('s', 'main', { ...cfg(), ord: { l: o.l, x: o.x || [], at: { k: id, t: Date.now() } } }); back(); toast('This workout is next.'); },
+  onx() { const o = ordOf(), id = cur().id; if (!can('s')) return; put('s', 'main', { ...cfg(), ord: { l: o.l, x: o.x || [], ab: 1, at: { k: id, t: Date.now() } } }); back(); toast('This workout is next.'); },
   orm() { const was = cfg().ord, o = ordOf(), l = o.l.filter(s => s.k !== cur().id); if (!ordPut(l, o.x || [])) return; back(); toast('Workout deleted.', () => { const { ord, ...s } = cfg(); put('s', 'main', was ? { ...s, ord: was } : s); render(); }); },
   oup(v, d) { const o = ordOf(), l = [...o.l], i = d.x; [l[i - 1], l[i]] = [l[i], l[i - 1]]; if (ordPut(l, o.x || [])) render(); },
   oxt(v, d) { const e = d.x != null && ordOf()?.x?.[d.x], T = tpls(); F.ox = e ? { ...e, ...(T.some(t => t.id === e.r) ? {} : { r: null }) } : { r: null, n: 2 }; go('oxt', { x: d.x ?? null }); },
@@ -1207,7 +1208,7 @@ const A = {
   }
 };
 $('drw').addEventListener('click', e => { const r = $('drw').getBoundingClientRect(); if (e.target === $('drw') && (e.clientX > r.right || e.clientX < r.left)) shutMenu(); });
-document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || drag?.g) return; if (b.closest('#drw')) { if ($('drw').dataset.c) return; if (b.dataset.a !== 'avdel') shutMenu(); } const d = b.dataset, q = box(b); from = { t: q.top, l: q.left, r: q.right, b: q.bottom, c: parseFloat(getComputedStyle(b).borderRadius) || 16 }; A[d.a](d.v, { ...d, x: +d.x, y: +d.y }); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || drag?.g) return; if (b.closest('#drw')) { if ($('drw').dataset.c) return; if (b.dataset.a !== 'avdel') shutMenu(); } const d = b.dataset, q = box(b); from = { t: q.top, l: q.left, r: q.right, b: q.bottom, c: parseFloat(getComputedStyle(b).borderRadius) || 16 }; A[d.a](d.v, { ...d, x: d.x == null ? undefined : +d.x, y: d.y == null ? undefined : +d.y }); });
 document.addEventListener('input', e => {
   const t = e.target, i = t.dataset.i; if (i === 'k' || i === 'r') { const w = D.w[wid()], { x, y } = t.dataset, s = w.ex[x].s[y], n = num(t.value); s[i] = i === 'r' && n != null ? Math.round(n) : n; delete s.a; delete s.o; const cy = i === 'k' ? carry(w, +x, +y, n) : []; if (s.d && !s.r) { s.d = false; t.closest('.set').classList.remove('done'); } t.closest('.set').classList.remove('pre'); saveW(); if (w.on) $('aim').innerHTML = aim(w); const g = $('ch' + x), l = g && prevOf(w.ex[x], w.start, wid()); if (l) { g.innerHTML = chase(w.ex[x], l.s); for (const z of [+y, ...cy]) [$(`ar${x}_${z}`).innerHTML, $(`ak${x}_${z}`).innerHTML] = setDir(w.ex[x], z, l.s); } }
   else if (i === 'sn') { const q = D.w[wid()].ex[t.dataset.x].s[t.dataset.y], v = t.value.slice(0, 120); if (v) { q.n = v; delete q.o; } else delete q.n; saveW(); tall(t); } else if (i === 'q') { F.q = t.value; libList(); } else if (i === 'nq') { cur().q = t.value; $('nl').innerHTML = newHTML(cur()); } else if (i === 'gk' || i === 'gr') F.g[i[1]] = t.value; else if (i === 'en') F.e.n = t.value; else if (i === 'tn') F.t.n = t.value; else if (i === 'bw') F.b.kg = t.value; else if (i === 'bd') F.b.d = t.value;
@@ -1451,10 +1452,10 @@ let wh = 0; document.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.
 
 /* ===== backup and restore, phone version ===== */
 const backupInfo = () => { const t = ls.get('backup', 0); return t ? 'Last: ' + when(t) : 'Not saved yet'; };
-const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-28-27bae4</span></span>${I.chev}</button></div>`;
+const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-28-bb65b5</span></span>${I.chev}</button></div>`;
 /* the app restarts itself for a new version, never while something is being typed or edited */
 if (navigator.standalone === true) document.documentElement.classList.add('ios');
-LOCAL.v = '2026-12-28-27bae4';
+LOCAL.v = '2026-12-28-bb65b5';
 const calmNow = () => ['home', 'his', 'sum', 'lib', 'set', 'det'].includes(cur().v) && !$('dlg').open && !$('drw').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && !drag && !moving;
 const restart = () => { ls.set('updated', 1); location.reload(); };
 let woke = Date.now(); const maybe = () => { if (LOCAL.ready && calmNow()) restart(); };
@@ -1477,7 +1478,7 @@ function readBackup(o) {
   for (const [i, d] of obj(o.data.t)) newer('t', i, d.del ? { n: txt(d.n, 60), ty: 'ex', ex: [], del: true, u: +d.u || 1 } : { n: txt(d.n, 60), ty: d.ty === 'mus' ? 'mus' : 'ex', u: +d.u || 1, ...(d.ty === 'mus' ? { mus: (d.mus || []).filter(v => typeof v === 'string' && C[sm(v)] && (!sp(v) || PARTS[sm(v)]?.includes(sp(v)))) } : (l => ({ ex: l.map(q => q[0]), ...(l.some(q => q[1]) ? { sx: l.map(q => q[1]) } : {}) }))((d.ex || []).map((x, i) => [x, (p => p && isN(p.w, 0, 5) && isN(p.n, 1, 10) ? { w: Math.round(p.w), n: Math.round(p.n) } : null)(d.sx?.[i])]).filter(q => SAFE.test(q[0])))) });
   const s = o.data.s?.main; if (s) { const g = s.goals || {}, q = { rest: isN(s.rest, 15, 600) ? s.rest : 120, auto: s.auto !== false, eff: s.eff !== false, col: COLS[s.col] ? s.col : 'red', glow: !!s.glow, line: s.line !== false, glass: !!s.glass, mode: ['light', 'dark', 'auto'].includes(s.mode) ? s.mode : 'dark', u: +s.u || 1 };
     if (okR(s.rng)) q.rng = [s.rng[0], s.rng[1]]; if (Array.isArray(s.eas)) q.eas = s.eas.filter(e => Array.isArray(e) && isN(e[0], 1, 1e14) && isN(e[1], e[0], 1e14)).slice(-12).map(e => [e[0], e[1]]); if (isN(s.dlno, 1, 1e14)) q.dlno = s.dlno; if (isN(s.pwk, 1, 7)) q.pwk = Math.round(s.pwk);
-    if (s.tn && /^\d{4}-\d\d-\d\d$/.test(s.tn.d) && Array.isArray(s.tn.m)) { const m = [...new Set(s.tn.m.filter(q => C[q]))]; if (m.length) q.tn = { d: s.tn.d, m }; } if (Array.isArray(s.sk)) q.sk = s.sk.filter(e => e && SAFE.test(e.x) && isN(e.s, 1, 20)).slice(0, 80).map(e => ({ x: e.x, s: Math.round(e.s) })); if (Array.isArray(s.gr)) q.gr = s.gr.filter(g => g && Array.isArray(g.m) && Array.isArray(g.x)).slice(0, 14).map(g => ({ m: [...new Set(g.m.filter(m => C[m]))], x: g.x.filter(e => e && SAFE.test(e.x) && isN(e.s, 1, 10)).slice(0, 40).map(e => ({ x: e.x, s: Math.round(e.s) })), ...(g.f && 'wdx'.includes(g.f.t) && isN(g.f.n, 1, 14) ? { f: { t: g.f.t, n: Math.round(g.f.n) } } : {}), ...(typeof g.a === 'boolean' ? { a: g.a } : {}), ...(g.bf ? { bf: true } : {}) })); if (s.ord && Array.isArray(s.ord.l)) { const ids = l => (Array.isArray(l) ? l : []).filter(i => SAFE.test(i)).slice(0, 12), a = s.ord.at, l = s.ord.l.filter(e => e && SAFE.test(e.k)).slice(0, 20).map(e => ({ k: e.k, r: ids(e.r) })); q.ord = { l, x: (Array.isArray(s.ord.x) ? s.ord.x : []).filter(e => e && SAFE.test(e.r) && isN(e.n, 1, 7)).slice(0, 6).map(e => ({ r: e.r, n: Math.round(e.n) })), ...(a && l.some(e => e.k === a.k) && isN(a.t, 0, 1e14) ? { at: { k: a.k, t: a.t, ...(a.auto ? { auto: true } : {}), d: Object.fromEntries(Object.entries(a.d || {}).filter(([k, v]) => SAFE.test(k) && Array.isArray(v)).map(([k, v]) => [k, v.filter(p => C[String(p).split('/')[0]])])) } } : {}) }; } if (s.bk && typeof s.bk === 'object') q.bk = s.bk.off ? { off: true } : 'wt'.includes(s.bk.n || '-') && isN(s.bk.at, 1, 1e14) ? { n: s.bk.n, at: s.bk.at } : {}; if (s.gs && isN(s.gs.t, 1, 1e14) && isN(s.gs.i, 0, 13)) q.gs = { t: s.gs.t, i: Math.round(s.gs.i) };
+    if (s.tn && /^\d{4}-\d\d-\d\d$/.test(s.tn.d) && Array.isArray(s.tn.m)) { const m = [...new Set(s.tn.m.filter(q => C[q]))]; if (m.length) q.tn = { d: s.tn.d, m }; } if (Array.isArray(s.sk)) q.sk = s.sk.filter(e => e && SAFE.test(e.x) && isN(e.s, 1, 20)).slice(0, 80).map(e => ({ x: e.x, s: Math.round(e.s) })); if (Array.isArray(s.gr)) q.gr = s.gr.filter(g => g && Array.isArray(g.m) && Array.isArray(g.x)).slice(0, 14).map(g => ({ m: [...new Set(g.m.filter(m => C[m]))], x: g.x.filter(e => e && SAFE.test(e.x) && isN(e.s, 1, 10)).slice(0, 40).map(e => ({ x: e.x, s: Math.round(e.s) })), ...(g.f && 'wdx'.includes(g.f.t) && isN(g.f.n, 1, 14) ? { f: { t: g.f.t, n: Math.round(g.f.n) } } : {}), ...(typeof g.a === 'boolean' ? { a: g.a } : {}), ...(g.bf ? { bf: true } : {}) })); if (s.ord && Array.isArray(s.ord.l)) { const ids = l => (Array.isArray(l) ? l : []).filter(i => SAFE.test(i)).slice(0, 12), a = s.ord.at, l = s.ord.l.filter(e => e && SAFE.test(e.k)).slice(0, 20).map(e => ({ k: e.k, r: ids(e.r) })); q.ord = { l, x: (Array.isArray(s.ord.x) ? s.ord.x : []).filter(e => e && SAFE.test(e.r) && isN(e.n, 1, 7)).slice(0, 6).map(e => ({ r: e.r, n: Math.round(e.n) })), ...(s.ord.ab ? { ab: 1 } : {}), ...(a && l.some(e => e.k === a.k) && isN(a.t, 0, 1e14) ? { at: { k: a.k, t: a.t, ...(a.auto ? { auto: true } : {}), d: Object.fromEntries(Object.entries(a.d || {}).filter(([k, v]) => SAFE.test(k) && Array.isArray(v)).map(([k, v]) => [k, v.filter(p => C[String(p).split('/')[0]])])) } } : {}) }; } if (s.bk && typeof s.bk === 'object') q.bk = s.bk.off ? { off: true } : 'wt'.includes(s.bk.n || '-') && isN(s.bk.at, 1, 1e14) ? { n: s.bk.n, at: s.bk.at } : {}; if (s.gs && isN(s.gs.t, 1, 1e14) && isN(s.gs.i, 0, 13)) q.gs = { t: s.gs.t, i: Math.round(s.gs.i) };
     if (s.plan) q.plan = Object.fromEntries(Object.entries(s.plan).filter(([d, t]) => /^[1-7]$/.test(d) && SAFE.test(t)));
     if (s.goals) q.goals = { wk: isN(g.wk, 1, 14) ? g.wk : 4, mus: Object.fromEntries(obj(g.mus).filter(([m]) => C[m]).map(([m, v]) => [m, { n: +v.n || 0, s: +v.s || 0 }])), ex: Object.fromEntries(obj(g.ex).map(([x, v]) => [x, JSON.parse(JSON.stringify(v, (k, z) => k === '' || typeof z === 'number' ? z : null))])), bw: g.bw && isN(g.bw.k, 1, 999) ? JSON.parse(JSON.stringify(g.bw, (k, z) => k === '' || typeof z === 'number' ? z : null)) : null };
     if (SAFE.test(s.av || '') && o.photos?.[s.av]) { q.av = s.av; pics.add(s.av); } newer('s', 'main', q); }
