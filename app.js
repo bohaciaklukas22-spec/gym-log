@@ -613,7 +613,7 @@ function nextUp() { // the workout that is ready soonest; when more are ready, t
   return { ms: Object.keys(mus(b.w)).filter(m => (l.find(q => q.m === m)?.d ?? 0) <= b.d), w: b.w, d: b.d };
 }
 function nextCard() {
-  if (active()) return ''; const np = nextOrd(); if (np) return `<button class="card nx" data-a="tnext">${dots([...new Set(np.p.map(ptM))].slice(0, 4))}<span class="g"><span class="dim">Train next</span><b>${pList(np.p)}</b><span class="dim">${np.rest ? pList(np.rest) + ' left from last time<br>' : np.mix ? 'Left over from your last workouts<br>' : ''}${np.then.length ? 'Then: ' + np.then.map(l => pList(l).toLowerCase()).filter((t, i, a) => t && t !== a[i - 1])[0] : ''}</span></span><span class="go">${svg('<path d="M8 5.500v13l11-6.500z" fill="currentColor"/>')}</span></button>`; const q = nextUp(); if (!q) return ''; const join = a => a.slice(0, 3).map((m, i) => i ? m.toLowerCase() : m).join(', ');
+  if (active()) return ''; const np = nextOrd(); if (np) return `<button class="card nx" data-a="tnext">${dots([...new Set(np.p.map(ptM))].slice(0, 4))}<span class="g"><span class="dim">Train next</span><b>${pList(np.p)}</b><span class="dim">${np.rest ? (np.had.length ? pList(np.had) + ' already done<br>' : '') : np.mix ? 'Left over from your last workouts<br>' : ''}${np.then.length ? 'Then: ' + np.then.map(l => pList(l).toLowerCase()).filter((t, i, a) => t && t !== a[i - 1])[0] : ''}</span></span><span class="go">${svg('<path d="M8 5.500v13l11-6.500z" fill="currentColor"/>')}</span></button>`; const q = nextUp(); if (!q) return ''; const join = a => a.slice(0, 3).map((m, i) => i ? m.toLowerCase() : m).join(', ');
   return `<button class="card nx" data-a="tnext">${dots(q.ms.slice(0, 4))}<span class="g"><span class="dim">Train next</span><b>${join(bName(q.ms, bOn() && !q.fresh && bNext()))}</b><span class="dim">${q.fresh ? q.w ? 'Last: ' + when(q.w.start) : goals().mus[q.fresh]?.n ? 'You have a goal but no sets yet' : 'Not trained yet' : (q.d ? dayWord(q.d) + ', last: ' : 'Last: ') + when(q.w.start)}</span></span><span class="go">${svg('<path d="M8 5.500v13l11-6.500z" fill="currentColor"/>')}</span></button>`;
 }
 
@@ -725,16 +725,22 @@ function ordFrom(G) { // the older plan, by muscles and times a week, written as
   return { l: r, x: l.filter(add).flatMap(g => g.m.map(m => ({ r: rtFor(m), n: g.f?.t === 'd' ? g.f.n : 2 }))).filter(e => e.r) };
 }
 const READY = [{ m: ['Chest', 'Triceps'], f: { t: 'w', n: 2 } }, { m: ['Back', 'Biceps'], f: { t: 'w', n: 2 } }, { m: ['Shoulders'] }, { m: ['Legs'] }, { m: ['Abs'], f: { t: 'd', n: 2 } }];
+function absUp(o) { // abs never are a workout of their own: they come on top, every 2nd day unless set otherwise
+  const T = new Map(tpls().map(t => [t.id, partsT(t).join()])), abs = i => T.get(i) === 'Abs', gone = s => s.r.length && s.r.every(abs); if (!o.l.some(s => s.r.some(abs)) || o.l.every(gone)) return o;
+  const x = [...(o.x || [])], l = o.l.filter(s => !gone(s)).map(s => s.r.some(abs) ? { ...s, r: s.r.filter(i => !abs(i)) } : s); if (!x.some(e => T.get(e.r) === 'Abs')) x.push({ r: o.l.flatMap(s => s.r).find(abs), n: 2 });
+  const i = o.at ? o.l.findIndex(s => s.k === o.at.k) : -1, k = i < 0 ? null : [...o.l.slice(i), ...o.l.slice(0, i)].find(s => !gone(s)).k; return { ...o, l, x, ...(k ? { at: { ...o.at, k } } : {}) };
+}
 function ordOf() {
-  const c = cfg(); if (c.ord) return c.ord; if (c.gr) return c.gr.some(g => g.m.length) ? ordFrom(c.gr) : null;
+  const c = cfg(); if (c.ord) return absUp(c.ord); if (c.gr) return c.gr.some(g => g.m.length) ? ordFrom(c.gr) : null;
   const l = Object.keys(plan()).sort().filter(d => tpls().some(t => t.id === plan()[d])).map(d => ({ k: 's' + d, r: [plan()[d]] })); return l.length ? { l, x: [] } : null;
 }
 const stepsOf = o => { const T = new Map(tpls().map(t => [t.id, t])); return o.l.map(s => { const t = s.r.map(i => T.get(i)).filter(Boolean); return { k: s.k, t, p: [...new Set(t.flatMap(partsT))] }; }); };
 const doneW = () => past().map(q => q[1]).filter(w => !w.on), endW = w => w.end || w.start;
+const mainSteps = o => stepsOf(o).map(s => s.p.some(p => p !== 'Abs') ? { ...s, p: s.p.filter(p => p !== 'Abs'), abs: s.t.find(t => partsT(t).includes('Abs')) } : s).filter(s => s.p.length);
 const dayN = t => dnum(iso(t)), hasP = (P, p) => P.includes(p) || p === 'Back' && P.some(x => ptM(x) === 'Back');
 const agoP = (p, l, t) => { const w = l.find(w => hasP(partsW(w), p)); return w ? dayN(t) - dayN(w.start) : 1e9; }; // days since a part was trained
 function ordAt(o, max = Infinity) { // where a new order starts: the last week of workouts is laid over the order, so nothing trained just now comes again
-  const L = stepsOf(o).filter(s => s.p.length), l = doneW().filter(w => endW(w) <= max), w = l[0]; if (!L.length) return null; if (!w) return { k: L[0].k, t: 0 };
+  const L = mainSteps(o), l = doneW().filter(w => endW(w) <= max), w = l[0]; if (!L.length) return null; if (!w) return { k: L[0].k, t: 0 };
   const P = partsW(w), hit = s => s.p.filter(p => P.includes(p)).length, b = Math.max(...L.map(hit)), i0 = ((b ? L.findIndex(s => hit(s) === b) : -1) + 1) % L.length;
   const now = Date.now(), h = l.filter((w, i) => !i || i < L.length && now - w.start < 7 * 864e5).reverse(), next = now + (iso(w.start) === iso() ? 864e5 : 0); let best = null;
   for (let i = 0; i < L.length; i++) {
@@ -749,31 +755,33 @@ function walkO(L, i, d) {
   const q = { L, i, d }; q.left = j => L[j].p.filter(p => !q.d[L[j].k]?.includes(p));
   q.on = () => { for (let z = 0; z <= L.length && !q.left(q.i).length; z++) { delete q.d[L[q.i].k]; q.i = (q.i + 1) % L.length; } };
   q.did = P => { // every part counts for the nearest workout that still waits for it, so another order or a swap leaves exactly the rest
+    P = [...P]; for (let z = 0; z < L.length; z++) { const j = (q.i + z) % L.length, l = q.left(j); if (l.length > 1 && l.every(p => P.includes(p))) { (q.d[L[j].k] ??= []).push(...l); P = P.filter(p => !l.includes(p)); } } // a whole workout done early first
     for (const p of P) { const hit = f => { for (let z = 0; z < L.length; z++) { const j = (q.i + z) % L.length, x = q.left(j).find(f); if (x) { (q.d[L[j].k] ??= []).push(x); return true; } } }; hit(x => x === p) || ptM(p) === 'Back' && hit(x => ptM(x) === 'Back'); }
     q.on();
   };
   q.on(); return q;
 }
 function ordWalk(o) { // the workout on turn and what is already done of the ones after it
-  const L = stepsOf(o).filter(s => s.p.length); if (!L.length) return null; const at = o.at && !o.at.auto ? o.at : ordAt(o, o.at?.t);
+  const L = mainSteps(o); if (!L.length) return null; const at = o.at && !o.at.auto ? o.at : ordAt(o, o.at?.t);
   const q = walkO(L, Math.max(0, L.findIndex(s => s.k === at.k)), structuredClone(at.d || {}));
   for (const w of doneW().reverse()) if (endW(w) > at.t) q.did(partsW(w));
   return q;
 }
-function ordTurn(q) { // what is trained on this turn: a whole workout, or what was left; one left part joins the next whole workout
+function ordTurn(q) { // what is trained on this turn: a whole workout, or what was left; one small left part joins the next whole workout
   const { L, i, left } = q, it = [], add = j => { for (const t of L[j].t) { const p = partsT(t).filter(x => left(j).includes(x) && !it.some(z => z.p.includes(x))); if (p.length) it.push({ t, p }); } }, part = j => left(j).length && left(j).length < L[j].p.length; add(i); let mix = false, rest = null;
-  if (part(i)) { for (let z = 1; z < L.length; z++) { const j = (i + z) % L.length; if (part(j)) { add(j); mix = true; } } const P = it.flatMap(z => z.p); if (P.length < 2) { rest = P; const j = L.map((_, z) => (i + 1 + z) % L.length).find(j => j !== i && left(j).length === L[j].p.length); if (j != null) add(j); } else mix = true; }
+  if (part(i)) { for (let z = 1; z < L.length; z++) { const j = (i + z) % L.length; if (part(j)) { add(j); mix = true; } } const P = it.flatMap(z => z.p); if (P.length < 2) { rest = P; const j = ['Chest', 'Back', 'Legs', 'Shoulders'].includes(ptM(P[0])) ? null : L.map((_, z) => (i + 1 + z) % L.length).find(j => j !== i && left(j).length === L[j].p.length); if (j != null) add(j); } else mix = true; }
   return { it, p: it.flatMap(z => z.p), mix, rest };
 }
 const dnum = k => Math.round((noon(k) - noon('2020-01-01')) / 864e5);
-const xDue = (e, t) => { const P = partsT(t), l = doneW(), w = l.find(w => partsW(w).some(p => P.some(x => ptM(x) === ptM(p)))), n = dnum(iso()) + (l[0] && iso(l[0].start) === iso() ? 1 : 0); return !w || n - dnum(iso(w.start)) >= e.n; };
+const xDue = (e, t) => { const P = partsT(t).includes('Abs') ? ['Abs'] : partsT(t), l = doneW(), w = l.find(w => partsW(w).some(p => P.some(x => ptM(x) === ptM(p)))), n = dnum(iso()) + (l[0] && iso(l[0].start) === iso() ? 1 : 0); return !w || n - dnum(iso(w.start)) >= e.n; };
 function nextOrd() {
-  const o = ordOf(), q = o && ordWalk(o); if (!q) return null; const k = q.L[q.i].k, a = ordTurn(q), then = []; for (let z = 0, b = a; z < 2; z++) { q.did(b.p); b = ordTurn(q); then.push(b.p); }
+  const o = ordOf(), q = o && ordWalk(o); if (!q) return null; const q0 = q.L[q.i], k = q0.k, a = ordTurn(q), had = q0.p.filter(p => !q.left(q.i).includes(p)), then = []; for (let z = 0, b = a; z < 2; z++) { q.did(b.p); b = ordTurn(q); then.push(b.p); }
   const T = tpls(); for (const e of o.x || []) { const t = T.find(z => z.id === e.r), p = t ? partsT(t).filter(x => !a.p.includes(x)) : []; if (p.length && xDue(e, t)) { a.it.push({ t, p }); a.p.push(...p); } } // never on its own, only with a workout
-  return { ...a, k, then };
+  const ab = q0.abs; if (ab && !a.p.includes('Abs') && xDue({ n: 2 }, ab)) { a.it.push({ t: ab, p: ['Abs'] }); a.p.push('Abs'); }
+  return { ...a, k, then, had };
 }
 function ordPut(l, x) { // a changed order goes on from the workout that was on turn
-  if (!can('s') || !can('t')) return false; const o = ordOf(), n = { l, x }, late = o?.at && (!o.at.auto || doneW().some(w => endW(w) > o.at.t)), q = late && ordWalk(o), ks = l.map(s => s.k), k = q && q.L.map((_, z) => q.L[(q.i + z) % q.L.length].k).find(k => ks.includes(k));
+  if (!can('s') || !can('t')) return false; const o = ordOf(), n = absUp({ l, x }), late = o?.at && (!o.at.auto || doneW().some(w => endW(w) > o.at.t)), q = late && ordWalk(o), ks = n.l.map(s => s.k), k = q && q.L.map((_, z) => q.L[(q.i + z) % q.L.length].k).find(k => ks.includes(k));
   const d = k && Object.fromEntries(Object.entries(q.d).filter(e => ks.includes(e[0])));
   if (k) { const old = stepsOf(o).flatMap(s => s.p.map(ptM)), dn = doneW(), seen = []; for (const s of stepsOf(n)) for (const p of s.p) if (!old.includes(ptM(p)) && !seen.includes(p) && agoP(p, dn, Date.now()) <= 3) { seen.push(p); (d[s.k] ??= []).push(p); } } // a part new in the plan that was trained in the last days is done for this round
   const at = k ? { k, t: Date.now(), d } : { ...(ordAt(n) || { k: '', t: 0 }), auto: true }; put('s', 'main', { ...cfg(), ord: { ...n, at } }); return true;
@@ -783,7 +791,7 @@ const partDots = l => l.map(p => `<span class="dym">${dot(ptM(p))}${ptN(p)}</spa
 const upI = svg('<path d="M12 19V5M6 11l6-6 6 6"/>');
 function ordRows(o) {
   const S = stepsOf(o), q = ordWalk(o), nx = q && q.L[q.i].k, T = tpls();
-  return `<div class="list">${S.map((s, i) => { const j = q ? q.L.findIndex(z => z.k === s.k) : -1, lf = j >= 0 ? q.left(j) : [], on = s.k === nx, nm = pList(s.p) || 'No routine', own = s.t.filter(t => { const p = partsT(t); return p.length !== 1 || t.n.toLowerCase() !== ptN(p[0]).toLowerCase(); }).map(t => esc(t.n)); return `<div class="row prow"><button data-a="ost" data-v="${s.k}"><b class="num${on ? ' on' : ''}">${i + 1}</b><span class="g"><span class="dyl">${partDots(s.p) || 'Pick a routine'}</span>${own.length ? `<span class="dim">${own.join(', ')}</span>` : ''}${s.p.length && lf.length < s.p.length ? `<span class="dim">${lf.length ? pList(lf) + ' left' : 'Done early'}</span>` : ''}</span>${on ? '<em class="nxt1">Next</em>' : ''}</button>${i ? `<button class="ic" data-a="oup" data-x="${i}" aria-label="Move ${esc(nm)} up">${upI}</button>` : '<span style="width:44px"></span>'}</div>`; }).join('')}</div><button class="dash" data-a="ost">+ Add workout</button>
+  return `<div class="list">${S.map((s, i) => { const j = q ? q.L.findIndex(z => z.k === s.k) : -1, lf = j >= 0 ? q.left(j) : [], on = s.k === nx, nm = pList(s.p) || 'No routine', own = s.t.filter(t => { const p = partsT(t); return p.length !== 1 || t.n.toLowerCase() !== ptN(p[0]).toLowerCase(); }).map(t => esc(t.n)); return `<div class="row prow"><button data-a="ost" data-v="${s.k}"><b class="num${on ? ' on' : ''}">${i + 1}</b><span class="g"><span class="dyl">${partDots(s.p) || 'Pick a routine'}</span>${own.length ? `<span class="dim">${own.join(', ')}</span>` : ''}${j >= 0 && lf.length < q.L[j].p.length ? `<span class="dim">${lf.length ? pList(lf) + ' left' : 'Done early'}</span>` : ''}</span>${on ? '<em class="nxt1">Next</em>' : ''}</button>${i ? `<button class="ic" data-a="oup" data-x="${i}" aria-label="Move ${esc(nm)} up">${upI}</button>` : '<span style="width:44px"></span>'}</div>`; }).join('')}</div><button class="dash" data-a="ost">+ Add workout</button>
     <h2 class="sth">On top of that</h2><div class="list">${(o.x || []).map((e, i) => { const t = T.find(z => z.id === e.r); return `<button class="row" data-a="oxt" data-x="${i}"><span class="g"><span class="dyl">${t ? partDots(partsT(t)) : 'Pick a routine'}</span></span><b class="exd2">${nthD(e.n)}</b>${I.chev}</button>`; }).join('')}<button class="row add2" data-a="oxt">+ Add</button></div>`;
 }
 const ordPick = (has, a, small, all) => { // own routines first; the ready ones where there is no own one, or on request
@@ -1119,7 +1127,7 @@ const A = {
   ort(v) { const l = F.os ??= []; F.os = l.includes(v) ? l.filter(i => i !== v) : [...l, v]; render(); },
   osv() {
     if (!F.os?.length) return toast('Pick at least one routine.'); const o = ordOf() || { l: [], x: ordFrom(READY).x }, id = cur().id; if (!id && o.l.length > 19) return toast('That is the most a plan can hold.');
-    if (ordPut(id ? o.l.map(s => s.k === id ? { k: id, r: F.os } : s) : [...o.l, { k: uid('o'), r: F.os }], o.x || [])) back();
+    if (ordPut(id ? o.l.map(s => s.k === id ? { k: id, r: F.os } : s) : [...o.l, { k: uid('o'), r: F.os }], o.x || [])) { const T = tpls(), ab = F.os.some(i => partsT(T.find(t => t.id === i) || { ty: 'ex', ex: [] }).join() === 'Abs'); back(); if (ab && ordOf().x.length) toast('Abs come on top of your workouts.'); }
   },
   onx() { const o = ordOf(), id = cur().id; if (!can('s')) return; put('s', 'main', { ...cfg(), ord: { l: o.l, x: o.x || [], at: { k: id, t: Date.now() } } }); back(); toast('This workout is next.'); },
   orm() { const was = cfg().ord, o = ordOf(), l = o.l.filter(s => s.k !== cur().id); if (!ordPut(l, o.x || [])) return; back(); toast('Workout deleted.', () => { const { ord, ...s } = cfg(); put('s', 'main', was ? { ...s, ord: was } : s); render(); }); },
@@ -1443,10 +1451,10 @@ let wh = 0; document.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.
 
 /* ===== backup and restore, phone version ===== */
 const backupInfo = () => { const t = ls.get('backup', 0); return t ? 'Last: ' + when(t) : 'Not saved yet'; };
-const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-28-72d2b3</span></span>${I.chev}</button></div>`;
+const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-28-27bae4</span></span>${I.chev}</button></div>`;
 /* the app restarts itself for a new version, never while something is being typed or edited */
 if (navigator.standalone === true) document.documentElement.classList.add('ios');
-LOCAL.v = '2026-12-28-72d2b3';
+LOCAL.v = '2026-12-28-27bae4';
 const calmNow = () => ['home', 'his', 'sum', 'lib', 'set', 'det'].includes(cur().v) && !$('dlg').open && !$('drw').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && !drag && !moving;
 const restart = () => { ls.set('updated', 1); location.reload(); };
 let woke = Date.now(); const maybe = () => { if (LOCAL.ready && calmNow()) restart(); };
