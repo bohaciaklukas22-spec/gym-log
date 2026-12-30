@@ -901,6 +901,9 @@ function report(t, o) {
   return { a, b, ws, live, weeks, parts: partSets(ws), sets, side, ex, gone, rated, fail, now: sum(ws), old: sum(pv) };
 }
 function advice(R, t) {
+  // the report of the last week is read during the next one: what was trained since then is not missing any more
+  const last = !R.live && span(t, 0)[0] === R.b, since = {}; if (last) for (const w of inSpan(R.b, Infinity)) for (const e of w.ex) { const n = work(e).length; if (n) since[EX(e).m] = (since[EX(e).m] || 0) + n; }
+  const ago = last ? t === 'w' ? ' last week' : ' last month' : '';
   const o = [], add = (c, h, p, x) => o.push({ c, h, p, x }), per = m => (R.sets[m] || 0) / R.weeks, tip = m => { const l = allEx().filter(e => e.m === m && e.show); return (l.find(e => hist(e.id).length) || l[0])?.id; }, nm = x => x ? EX({ x }).n : '';
   for (const e of R.ex.filter(e => e.k === 'down').sort((p, q) => p.p - q.p).slice(0, 2)) add('down', e.n + ' went down', e.hard ? 'Every set was to failure. Next time stop 1 or 2 reps earlier and rest a bit longer.' : `Aim for ${st(e.y)} again. Rest longer before the hard sets. If it drops once more, take about 10% off and build back up.`, e.x);
   for (const e of R.ex.filter(e => e.far).slice(0, 2)) add('flat', e.n + ': big jump in weight', `Reps fell from ${e.y.r} to ${e.z.r}. Try a weight between ${f(e.y.k, 2)} and ${f(e.z.k, 2)} kg until you are back at ${e.y.r} reps.`, e.x);
@@ -908,11 +911,11 @@ function advice(R, t) {
   const stuck = R.ex.filter(e => e.same && !e.hv && e.k !== 'down').slice(0, 4); if (stuck.length) add('flat', stuck.map(e => e.n).join(', ') + (stuck.length > 1 ? ' are stuck' : ' is stuck'), 'No progress in the last three workouts or more. Open the exercise for options: go lighter and build back up, change the sets, or swap it for a while.', stuck.length > 1 ? '' : stuck[0].x);
   for (const e of R.ex.filter(e => e.hv && !e.far).slice(0, 2)) add('up', e.n + ': more weight', `Up from ${f(e.y.k, 2)} to ${f(e.z.k, 2)} kg. Stay at ${f(e.z.k, 2)} kg until you reach ${pl(e.y.r, 'rep')} again.`, e.x);
   for (const e of R.ex.filter(e => e.k === 'up' && !e.hv && e.high && e.z.k).slice(0, 2)) add('up', 'Go heavier on ' + e.n, `All sets reached ${rngOf(e.x)[1]} reps. Try ${f(e.z.k + stepK(e.x, e.z.k), 2)} kg.`, e.x);
-  const none = Object.keys(C).filter(m => !R.sets[m] && !isOpt(m)), direct = none.filter(m => !R.side[m]), only = none.filter(m => R.side[m]);
-  if (direct.length) { const l = direct.slice(0, 3).map(tip).filter(Boolean).map(nm); add('miss', (R.live && t === 'w' ? 'Still missing this week: ' : 'Not trained: ') + direct.join(', '), 'Add 3 to 4 sets a week for each, a few muscles at a time.' + (l.length ? ' Try ' + l.join(', ') + '.' : '')); }
-  if (only.length && !(R.live && t === 'w')) add('miss', 'Only worked as secondary: ' + only.join(', '), 'They had no sets of their own. Add 2 to 3 direct sets if you want them to grow.');
+  const none = Object.keys(C).filter(m => !R.sets[m] && !since[m] && !isOpt(m)), direct = none.filter(m => !R.side[m]), only = none.filter(m => R.side[m]);
+  if (direct.length) { const l = direct.slice(0, 3).map(tip).filter(Boolean).map(nm); add('miss', (R.live && t === 'w' ? 'Still missing this week: ' : `Not trained${ago}: `) + direct.join(', '), 'Add 3 to 4 sets a week for each, a few muscles at a time.' + (l.length ? ' Try ' + l.join(', ') + '.' : '')); }
+  if (only.length && !(R.live && t === 'w')) add('miss', `Only worked as secondary${ago}: ` + only.join(', '), 'They had no sets of their own. Add 2 to 3 direct sets if you want them to grow.');
   if (!(R.live && t === 'w') && !R.ws.some(w => easyAt(w.start))) {
-    for (const m of Object.keys(R.sets).filter(m => per(m) + (R.side[m] || 0) / R.weeks / 2 < goal(m)).sort((p, q) => per(p) / goal(p) - per(q) / goal(q)).slice(0, 2)) add('miss', `${m}: a bit low`, `${f(per(m)) === '1' ? '1 set' : f(per(m)) + ' sets'} a week. Add 2 to 3 sets a week and build up to about ${goal(m)}.`, tip(m));
+    for (const m of Object.keys(R.sets).filter(m => per(m) + (R.side[m] || 0) / R.weeks / 2 < goal(m) && !(since[m] > per(m))).sort((p, q) => per(p) / goal(p) - per(q) / goal(q)).slice(0, 2)) add('miss', `${m}: a bit low${ago}`, `${f(per(m)) === '1' ? '1 set' : f(per(m)) + ' sets'} a week. Add 2 to 3 sets a week and build up to about ${goal(m)}.`, tip(m));
     if (R.old.n - R.now.n >= (t === 'w' ? 2 : 4)) add('flat', 'Fewer workouts than before', `${R.now.n} instead of ${R.old.n}. If time is short, two or three full workouts beat many skipped ones.`);
   }
   for (const m of Object.keys(R.sets).filter(m => per(m) > (m === 'Legs' ? 30 : 20)).slice(0, 1)) add('flat', `${m}: a lot of sets`, `${f(per(m))} sets a week. If you feel tired or stop improving, cut 3 or 4 of them.`);
@@ -1452,10 +1455,10 @@ let wh = 0; document.addEventListener('wheel', e => { if (!e.ctrlKey) return; e.
 
 /* ===== backup and restore, phone version ===== */
 const backupInfo = () => { const t = ls.get('backup', 0); return t ? 'Last: ' + when(t) : 'Not saved yet'; };
-const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-30-79ee9f</span></span>${I.chev}</button></div>`;
+const dataRows = () => `<h2 style="padding:0 6px">Backup</h2><div class="list"><button class="row" data-a="bkup"><span class="g">Save a backup<span class="dim">Workouts, weight, photos and settings</span></span><span class="dim" style="margin:0">${backupInfo()}</span></button><label class="row" style="cursor:pointer"><span class="g">Restore from a backup<span class="dim">Adds the file to what is already here</span></span>${I.chev}<input type="file" id="rst" aria-label="Choose a backup file"></label></div><p class="dim" style="padding:0 6px">Your data is only in this phone. Keep a backup in Files or iCloud Drive.</p><h2 style="padding:0 6px">Updates</h2><div class="list"><button class="row" data-a="upd"><span class="g">${LOCAL.ready ? 'Install the new version' : 'Check for updates'}<span class="dim">Version 2026-12-30-ac2939</span></span>${I.chev}</button></div>`;
 /* the app restarts itself for a new version, never while something is being typed or edited */
 if (navigator.standalone === true) document.documentElement.classList.add('ios');
-LOCAL.v = '2026-12-30-79ee9f';
+LOCAL.v = '2026-12-30-ac2939';
 const calmNow = () => ['home', 'his', 'sum', 'lib', 'set', 'det'].includes(cur().v) && !$('dlg').open && !$('drw').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName) && !drag && !moving;
 const restart = () => { ls.set('updated', 1); location.reload(); };
 let woke = Date.now(); const maybe = () => { if (LOCAL.ready && calmNow()) restart(); };
